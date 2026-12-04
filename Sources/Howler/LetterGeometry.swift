@@ -28,7 +28,7 @@ enum LetterGeometry {
     static let margins = NSEdgeInsets(top: 24, left: 36, bottom: 48, right: 36)
     static let defaultPaperWidth: CGFloat = 640
     // 保留输入框和两侧控件的空间，同时让正文在窄窗口里可读。
-    static let minPaperWidth: CGFloat = 520
+    static let minPaperWidth: CGFloat = 480
     static let minPaperHeight: CGFloat = 300
     static let setupPaperHeight: CGFloat = 230
     static let sizeTolerance: CGFloat = 0.5

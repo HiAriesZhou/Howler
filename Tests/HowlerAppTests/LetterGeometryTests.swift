@@ -58,7 +58,7 @@ final class LetterGeometryTests: XCTestCase {
                                                     in: screen, minimum: minimum)
         for resized in [fromTopRight, fromBottomLeft] {
             let paper = LetterGeometry.paper(in: resized)
-            XCTAssertEqual(paper.width, 520)
+            XCTAssertEqual(paper.width, 480)
             XCTAssertEqual(paper.height, 300)
         }
         XCTAssertEqual(fromTopRight.origin, frame.origin)
@@ -99,7 +99,7 @@ final class LetterGeometryTests: XCTestCase {
         let undersized = CGRect(x: -1250, y: 200, width: 500, height: 322)
         let result = LetterGeometry.sized(undersized, in: screen, content: LetterContentHeight(),
                                            configured: true, manualHeight: undersized.height)
-        XCTAssertEqual(result.size, CGSize(width: 592, height: 372))
+        XCTAssertEqual(result.size, CGSize(width: 552, height: 372))
         XCTAssertEqual(result.minX, undersized.minX)
         XCTAssertEqual(result.maxY, undersized.maxY)
     }
