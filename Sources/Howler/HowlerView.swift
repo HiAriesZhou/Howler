@@ -23,7 +23,6 @@ struct HowlerView: View {
     @State private var headerHeight: CGFloat = 0
     @State private var transcriptHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
-    @State private var unfolded = true
     @State private var showingContext = false
     @State private var hoveringBurn = false
 
@@ -36,7 +35,7 @@ struct HowlerView: View {
                 if settings.isConfigured {
                     letter(parchment)
                 } else {
-                    SetupPage(pressKey: viewModel.openCount, openSettings: openSettings)
+                    SetupPage(openSettings: openSettings)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -56,11 +55,7 @@ struct HowlerView: View {
                 .padding(.bottom, 8).padding(.trailing, 8)
             }
         }
-        // 让展开动画的图层包含透明留白，保证燃烧快照沿用窗口原点。
         .padding(margins)
-        .scaleEffect(unfolded ? 1 : 0.97, anchor: .top)
-        .rotation3DEffect(.degrees(unfolded ? 0 : 10), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.5)
-        .opacity(unfolded ? 1 : 0)
         .environment(\.parchment, parchment)
         .environment(\.copyText, viewModel.copyText)
         .onAppear {
@@ -73,10 +68,7 @@ struct HowlerView: View {
         .onChange(of: reduceMotion, initial: true) { _, reduced in
             viewModel.updateReduceMotion(reduced)
         }
-        .onChange(of: viewModel.openCount) { _, _ in
-            unfold()
-            focusInput()
-        }
+        .onChange(of: viewModel.openCount) { _, _ in focusInput() }
         .onChange(of: viewModel.focusTick) { _, _ in focusInput() }
         .onChange(of: desiredPaperHeight, initial: true) { _, height in onDesiredHeight(height) }
         .onChange(of: viewModel.previewAttachment == nil) { _, isEmpty in
@@ -113,12 +105,9 @@ struct HowlerView: View {
                 Transcript(viewModel: viewModel, contentHeight: $transcriptHeight, revealsAttachment: showingContext) {
                     taskControls(parchment)
                     if showingContext, let attachment = viewModel.previewAttachment {
-                        ContextCard(attachment: attachment) {
-                            withAnimation(.easeOut(duration: 0.2)) { viewModel.removeAttachment() }
-                        }
-                        .padding(.horizontal, 24)
-                        .padding(.bottom, 12)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        ContextCard(attachment: attachment, remove: viewModel.removeAttachment)
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 12)
                     }
                 }
                 .keepsLetterMouseEvents(horizontalInset: 16)
@@ -137,7 +126,7 @@ struct HowlerView: View {
     private func header(_ parchment: Parchment) -> some View {
         HStack(alignment: .top, spacing: 16) {
             Button(action: showProviderMenu) {
-                ProviderStamp(glyph: settings.service?.glyph, pressKey: viewModel.openCount)
+                ProviderStamp(glyph: settings.service?.glyph)
             }
             .buttonStyle(.plain)
             .help(stampHelp)
@@ -180,29 +169,21 @@ struct HowlerView: View {
         .padding(.bottom, 14)
     }
 
-    @ViewBuilder
     private var sigil: some View {
-        if let attachment = viewModel.previewAttachment {
-            Button {
-                withAnimation(.easeOut(duration: 0.2)) { showingContext.toggle() }
-            } label: {
-                AttachmentSigil(
-                    mode: .sealed(symbol: attachment.image == nil ? "doc.text" : "photo"),
-                    caption: "\(attachment.title)\n\(attachment.sizeLabel)",
-                    appearKey: viewModel.attachmentStamp
-                )
-            }
-            .buttonStyle(.plain)
-            .help("\(attachment.summary) — sealed into your next question. Click to read or remove it.")
-            .accessibilityLabel("Attached context: \(attachment.summary)")
-        } else {
-            Button(action: showAttachMenu) {
-                AttachmentSigil(mode: .empty, caption: "Attach", appearKey: viewModel.openCount)
-            }
-            .buttonStyle(.plain)
-            .help("Seal in pasted text, a picture, or a region of the screen")
-            .accessibilityLabel("Attach context")
+        let attachment = viewModel.previewAttachment
+        return Button {
+            if attachment != nil { showingContext.toggle() } else { showAttachMenu() }
+        } label: {
+            AttachmentSigil(
+                mode: attachment.map { .sealed(symbol: $0.image == nil ? "doc.text" : "photo") } ?? .empty,
+                caption: attachment.map { "\($0.title)\n\($0.sizeLabel)" } ?? "Attach",
+                appearKey: viewModel.attachmentStamp
+            )
         }
+        .buttonStyle(.plain)
+        .help(attachment.map { "\($0.summary) · Click to read or remove it." }
+              ?? "Seal in pasted text, a picture, or a region of the screen")
+        .accessibilityLabel(attachment.map { "Attached context: \($0.summary)" } ?? "Attach context")
     }
 
     private var placeholder: String {
@@ -309,16 +290,6 @@ struct HowlerView: View {
         DispatchQueue.main.async { inputFocused = true }
     }
 
-    /// The sheet drops into place like paper laid on a desk.
-    private func unfold() {
-        guard !reduceMotion else { return }
-        var reset = Transaction()
-        reset.disablesAnimations = true
-        withTransaction(reset) { unfolded = false }
-        DispatchQueue.main.async {
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) { unfolded = true }
-        }
-    }
 }
 
 /// What's sealed in, unfolded below the writing line when the sigil is clicked.
@@ -390,14 +361,13 @@ private struct EmptyPage: View {
 
 /// Shown until a model service and its key are set up.
 private struct SetupPage: View {
-    let pressKey: Int
     let openSettings: () -> Void
     @Environment(\.parchment) private var parchment
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 16) {
-                ProviderStamp(glyph: nil, pressKey: pressKey)
+                ProviderStamp(glyph: nil)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("This parchment has no ink yet.")
                         .font(Lettering.script(27))
@@ -422,6 +392,7 @@ private struct SetupPage: View {
                 .buttonStyle(.plain)
                 .keyboardShortcut(.defaultAction)
                 .keepsLetterMouseEvents()
+                .padding(.trailing, 28)
             }
         }
         .padding(24)

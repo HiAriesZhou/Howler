@@ -101,28 +101,16 @@ struct WaxPuddle: Shape {
     }
 }
 
-/// The model service's mark as a crimson wax seal (a monochrome letter or symbol — never a
-/// trademarked logo). It is pressed again each time the letter opens or the service
-/// changes.
+/// The model service's mark as a crimson wax seal (a monochrome letter or symbol).
 struct ProviderStamp: View {
     let glyph: ProviderGlyph?
-    /// Changes whenever the seal should be pressed again.
-    let pressKey: Int
     var size: CGFloat = 48
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pressed = true
 
     var body: some View {
         WaxSeal(wax: .crimson, size: size, seed: seed) {
             mark
         }
         .rotationEffect(.degrees(-8))
-        .scaleEffect(pressed ? 1 : 1.6)
-        .opacity(pressed ? 1 : 0)
-        .onAppear(perform: press)
-        .onChange(of: pressKey) { _, _ in press() }
-        .onChange(of: glyph) { _, _ in press() }
     }
 
     private var seed: UInt64 {
@@ -143,16 +131,6 @@ struct ProviderStamp: View {
             Text("?").font(Lettering.proseBold(size * 0.38))
         }
     }
-
-    private func press() {
-        guard !reduceMotion else { return }
-        var reset = Transaction()
-        reset.disablesAnimations = true
-        withTransaction(reset) { pressed = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.55)) { pressed = true }
-        }
-    }
 }
 
 /// The amber seal in the letter's corner that stands for attached context. Sealed: the
@@ -171,20 +149,18 @@ struct AttachmentSigil: View {
 
     @Environment(\.parchment) private var parchment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var appeared = true
+    private static let pressContact: TimeInterval = 0.045
+    private static let pressSettle: TimeInterval = 0.115
 
     var body: some View {
-        VStack(spacing: 4) {
+        let animates = !reduceMotion && mode != .empty
+        return VStack(spacing: 4) {
             switch mode {
             case .sealed(let symbol):
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
-                    let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
-                    WaxSeal(wax: .amber, size: 44, seed: 31, engraved: true) {
-                        Image(systemName: symbol).font(.system(size: 12, weight: .bold))
-                    }
-                    // A faint enchantment: the seal glows as if warm.
-                    .shadow(color: parchment.magic.opacity(0.25 + 0.2 * sin(time * 2.2)), radius: 8)
+                WaxSeal(wax: .amber, size: 44, seed: 31, engraved: true) {
+                    Image(systemName: symbol).font(.system(size: 12, weight: .bold))
                 }
+                .shadow(color: parchment.magic.opacity(0.25), radius: 4)
                 .frame(width: 44, height: 44)
                 .rotationEffect(.degrees(7))
             case .empty:
@@ -206,20 +182,11 @@ struct AttachmentSigil: View {
                 .fixedSize()
         }
         .opacity(mode == .empty ? 0.6 : 1)
-        .scaleEffect(appeared ? 1 : 1.7)
-        .opacity(appeared ? 1 : 0)
-        .onAppear(perform: pressIn)
-        .onChange(of: appearKey) { _, _ in pressIn() }
-        .onChange(of: mode) { _, _ in pressIn() }
-    }
-
-    private func pressIn() {
-        guard !reduceMotion else { return }
-        var reset = Transaction()
-        reset.disablesAnimations = true
-        withTransaction(reset) { appeared = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.58)) { appeared = true }
+        .keyframeAnimator(initialValue: CGFloat(1), trigger: appearKey) { seal, scale in
+            seal.scaleEffect(animates ? scale : 1)
+        } keyframes: { _ in
+            LinearKeyframe(0.96, duration: Self.pressContact)
+            CubicKeyframe(1, duration: Self.pressSettle)
         }
     }
 }

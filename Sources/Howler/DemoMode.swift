@@ -12,6 +12,7 @@ import SwiftUI
 /// `HOWLER_DEMO_TAB=general|prompt|shortcut` opens that tab, `cycle` switches tabs every 1.5 s; without a
 /// model Settings always opens on General; `HOWLER_DEMO_UPDATE=1` shows the update row, `=0.1.9` a
 /// waiting update, `HOWLER_DEMO_SNAPSHOT=out.png` saves the window as a PNG and quits),
+/// `motion` (thinking, then burn), `reopen` (same, interrupted by a new letter). For both, `HOWLER_DEMO_SIZE=min|tall` overrides the paper size.
 /// `appicon` (renders the app icon into the folder `HOWLER_DEMO_OUT`; see scripts/icon.sh);
 /// `menu` opens the status menu, captures only its window to `HOWLER_DEMO_SNAPSHOT`, then quits;
 /// `HOWLER_DEMO_DARK=1` forces Dark Mode.
@@ -57,6 +58,7 @@ extension PanelController {
         let variant = ProcessInfo.processInfo.environment["HOWLER_DEMO"] ?? "1"
         if variant == "setup" {
             show()
+            scheduleLetterSnapshot()
             return
         }
         if variant == "appicon" {
@@ -65,6 +67,10 @@ extension PanelController {
             return
         }
         settings.useDemoService(.anthropic)
+        if variant == "motion" || variant == "reopen" {
+            runMotionDemo(reopens: variant == "reopen")
+            return
+        }
         if variant == "empty" {
             show()
             scheduleLetterSnapshot()
@@ -124,11 +130,40 @@ extension PanelController {
         }
     }
 
+    private func runMotionDemo(reopens: Bool) {
+        viewModel.demoStream = { Self.demoStream(repeats: 1) }
+        show()
+        let paper: CGSize? = switch ProcessInfo.processInfo.environment["HOWLER_DEMO_SIZE"] {
+        case "min": CGSize(width: LetterGeometry.minPaperWidth, height: LetterGeometry.minPaperHeight)
+        case "tall": CGSize(width: 720, height: 580)
+        default: nil
+        }
+        if let paper {
+            let size = LetterGeometry.windowSize(paperWidth: paper.width, paperHeight: paper.height)
+            panel.setFrame(CGRect(x: panel.frame.midX - size.width / 2, y: panel.frame.maxY - size.height,
+                                  width: size.width, height: size.height), display: true)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            self?.viewModel.input = "How does an ink pen work?"
+            self?.viewModel.send()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in self?.hide() }
+        if reopens {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.12) { [weak self] in self?.show() }
+        }
+        scheduleLetterSnapshot()
+    }
+
     private func scheduleLetterSnapshot() {
         guard let path = ProcessInfo.processInfo.environment["HOWLER_DEMO_SNAPSHOT"] else { return }
         let delay = Double(ProcessInfo.processInfo.environment["HOWLER_DEMO_DELAY"] ?? "2.5") ?? 2.5
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            if let view = self?.panel.contentView,
+            guard let panel = self?.panel, panel.isVisible else {
+                fputs("No visible letter at the requested snapshot time.\n", stderr)
+                NSApp.terminate(nil)
+                return
+            }
+            if let view = panel.contentView,
                let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
                 view.cacheDisplay(in: view.bounds, to: bitmap)
                 if let png = bitmap.representation(using: .png, properties: [:]) {

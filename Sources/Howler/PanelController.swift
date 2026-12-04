@@ -17,6 +17,7 @@ final class PanelController {
     var dismissLocalInteraction: (() -> Bool)?
     private var isHiding = false
     private var burnCompletion: DispatchWorkItem?
+    private var burnID: UUID?
     private var letterContent: NSView?
     private var captureInProgress = false
     private var cancellables: Set<AnyCancellable> = []
@@ -80,16 +81,11 @@ final class PanelController {
         settings.reload()
         updateResizeMinimum()
         if !panel.isVisible { restoreFrame(previousFrame) }
-        panel.alphaValue = 0
-        panel.makeKeyAndOrderFront(nil)
         viewModel.panelDidOpen(
             reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
             candlelit: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         )
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.16
-            panel.animator().alphaValue = 1
-        }
+        panel.makeKeyAndOrderFront(nil)
         installMonitors()
     }
 
@@ -126,17 +122,24 @@ final class PanelController {
         let frameMargins = LetterGeometry.margins
         let margins = EdgeInsets(top: frameMargins.top, leading: frameMargins.left,
                                  bottom: frameMargins.bottom, trailing: frameMargins.right)
-        let hosting = NSHostingView(rootView: BurningSnapshot(image: snapshot, margins: margins, start: Date()))
+        let hosting = NSHostingView(rootView: BurningSnapshot(image: snapshot, margins: margins,
+                                                               start: CACurrentMediaTime()))
         hosting.sizingOptions = []
         panel.contentView = hosting
-        let completion = DispatchWorkItem { [weak self] in self?.finishHiding() }
+        let id = UUID()
+        burnID = id
+        let completion = DispatchWorkItem { [weak self] in
+            guard let self, self.burnID == id else { return }
+            self.finishHiding()
+        }
         burnCompletion = completion
-        DispatchQueue.main.asyncAfter(deadline: .now() + BurnField.duration, execute: completion)
+        DispatchQueue.main.asyncAfter(deadline: .now() + LetterBurnFront.duration, execute: completion)
     }
 
     private func finishHiding() {
         burnCompletion?.cancel()
         burnCompletion = nil
+        burnID = nil
         panel.orderOut(nil)
         panel.contentView = letterContent
         desiredPaperHeight = 0
@@ -357,50 +360,4 @@ final class ClosureMenuItem: NSMenuItem {
     required init(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     @objc private func fire() { handler() }
-}
-
-/// A short-lived rendered image, never a live conversation model or a file on disk.
-struct BurningSnapshot: View {
-    let image: NSImage
-    let margins: EdgeInsets
-    let start: Date
-    private let field: BurnField
-    private let paperSize: CGSize
-
-    init(image: NSImage, margins: EdgeInsets, start: Date) {
-        self.image = image
-        self.margins = margins
-        self.start = start
-        let paperSize = CGSize(
-            width: max(1, image.size.width - margins.leading - margins.trailing),
-            height: max(1, image.size.height - margins.top - margins.bottom)
-        )
-        self.paperSize = paperSize
-        self.field = BurnField(size: paperSize)
-    }
-
-    var body: some View {
-        TimelineView(.animation) { timeline in
-            let progress = BurnField.progress(elapsed: timeline.date.timeIntervalSince(start))
-            ZStack(alignment: .top) {
-                // Fade the shadow out as the first flames catch so no outline lingers in the margins.
-                SheetShadow()
-                    .opacity(1 - min(max(progress * 3, 0), 1))
-                Color.clear
-                    .frame(width: paperSize.width, height: paperSize.height)
-                    .overlay(alignment: .topLeading) {
-                        Image(nsImage: image)
-                            .resizable()
-                            .frame(width: image.size.width, height: image.size.height)
-                            .offset(x: -margins.leading, y: -margins.top)
-                    }
-                    .clipShape(DeckledSheet())
-                    .modifier(BurningLetter(field: field, progress: progress))
-            }
-            .frame(width: paperSize.width, height: paperSize.height)
-        }
-        .padding(margins)
-        .frame(width: image.size.width, height: image.size.height)
-        .accessibilityHidden(true)
-    }
 }

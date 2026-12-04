@@ -123,8 +123,8 @@ enum QuillArt {
             )
         case .thinking:
             return (
-                .degrees(sin(time * 1.7) * 6 - 4),
-                CGSize(width: sin(time * 1.1) * 1.5, height: -6 + sin(time * 2.4) * 3.5)
+                .degrees(sin(time * 1.4) * 2.5 - 4),
+                CGSize(width: sin(time) * 0.6, height: -5 + sin(time * 1.8) * 1.4)
             )
         }
     }
@@ -236,7 +236,7 @@ struct QuillView: View {
                 height: height,
                 angle: pose.angle,
                 inks: parchment.quillInks,
-                glow: motion == .writing ? 1 : 0.5 + 0.5 * sin(clock * 3)
+                glow: motion == .writing ? 1 : 0.16
             )
         }
         .frame(width: height + 12, height: height + 12)
@@ -250,20 +250,16 @@ struct ThinkingLine: View {
     @Environment(\.parchment) private var parchment
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 6) {
-            QuillView(motion: .thinking, time: time)
-            Text(label)
-                .font(Lettering.marginalia(14))
-                .foregroundStyle(parchment.fadedInk)
-                .padding(.bottom, 6)
-                .contentTransition(.numericText())
+        HStack(alignment: .center, spacing: 6) {
+            QuillView(motion: .thinking, time: time, height: 29)
+            Text("The quill is thinking…")
+            if time >= 2 {
+                Text("\(Int(time))s").monospacedDigit()
+            }
         }
+        .font(Lettering.marginalia(14))
+        .foregroundStyle(parchment.fadedInk)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Thinking")
-    }
-
-    private var label: String {
-        let seconds = Int(time)
-        return seconds >= 2 ? "The quill is thinking… \(seconds)s" : "The quill is thinking…"
     }
 }
