@@ -4,8 +4,7 @@ import SwiftUI
 
 /// The Howler: a sheet of enchanted parchment. You write on the line at the top, next to the
 /// provider's wax seal; pasted text or a captured screen region shows up as a second seal
-/// in the corner instead of text in the field; the answer is written below by a quill, and
-/// the sheet grows to fit it.
+/// in the corner instead of text in the field; the answer is written below by a quill.
 struct HowlerView: View {
     @ObservedObject var viewModel: ChatViewModel
     @ObservedObject var settings: AppSettings
@@ -16,14 +15,9 @@ struct HowlerView: View {
     let showAttachMenu: () -> Void
     var burnLetter: () -> Void = {}
     var registerDismiss: (@escaping () -> Bool) -> Void = { _ in }
-    /// 报告内容理想高度，以及让控件和正文滚动区可用的最低高度。
-    let onDesiredHeight: (LetterContentHeight) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var inputFocused: Bool
-    @State private var headerHeight: CGFloat = 0
-    @State private var transcriptHeight: CGFloat = 0
-    @State private var footerHeight: CGFloat = 0
     @State private var unfolded = true
     @State private var showingContext = false
     @State private var hoveringBurn = false
@@ -79,7 +73,6 @@ struct HowlerView: View {
             focusInput()
         }
         .onChange(of: viewModel.focusTick) { _, _ in focusInput() }
-        .onChange(of: contentHeight, initial: true) { _, height in onDesiredHeight(height) }
         .onChange(of: viewModel.previewAttachment == nil) { _, isEmpty in
             if isEmpty { showingContext = false }
         }
@@ -89,9 +82,9 @@ struct HowlerView: View {
         !viewModel.messages.isEmpty || viewModel.errorText != nil
     }
 
-    private var contentHeight: LetterContentHeight {
-        let fixed = headerHeight + (hasTranscript ? footerHeight : 0)
-        return LetterContentHeight(desired: fixed + (hasTranscript ? transcriptHeight : 0), minimum: fixed + 64)
+    private var hasChatContent: Bool {
+        hasTranscript || showingContext || !viewModel.images.isEmpty
+            || viewModel.queue.isPaused || !viewModel.queue.waiting.isEmpty
     }
 
     // MARK: Sheet
@@ -104,26 +97,21 @@ struct HowlerView: View {
 
     private func letter(_ parchment: Parchment) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(spacing: 0) {
-                header(parchment)
-                taskControls(parchment)
-                if showingContext, let attachment = viewModel.previewAttachment {
-                    ContextCard(attachment: attachment) {
-                        withAnimation(.easeOut(duration: 0.2)) { viewModel.removeAttachment() }
+            header(parchment)
+            if hasChatContent {
+                Transcript(viewModel: viewModel, revealsAttachment: showingContext) {
+                    taskControls(parchment)
+                    if showingContext, let attachment = viewModel.previewAttachment {
+                        ContextCard(attachment: attachment) {
+                            withAnimation(.easeOut(duration: 0.2)) { viewModel.removeAttachment() }
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 12)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-                    .keepsLetterMouseEvents()
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 12)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-            }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
-
-            if hasTranscript {
-                Transcript(viewModel: viewModel, contentHeight: $transcriptHeight)
-                    .keepsLetterMouseEvents(horizontalInset: 16)
-                footer(parchment)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
+                .keepsLetterMouseEvents(horizontalInset: 16)
+                if hasTranscript { footer(parchment) }
             } else {
                 EmptyPage(hasAttachment: viewModel.attachment != nil)
             }
@@ -224,7 +212,6 @@ struct HowlerView: View {
                     }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
-                    .keepsLetterMouseEvents()
                     Spacer()
                 }
             }
@@ -233,10 +220,10 @@ struct HowlerView: View {
                     .foregroundStyle(parchment.error).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 16) {
                     if viewModel.queue.active != nil {
-                        Button("Retry reply", action: viewModel.retry).keepsLetterMouseEvents()
-                        Button("Skip and continue", action: viewModel.skipAndContinue).keepsLetterMouseEvents()
+                        Button("Retry reply", action: viewModel.retry)
+                        Button("Skip and continue", action: viewModel.skipAndContinue)
                     } else {
-                        Button("Continue with current setup", action: viewModel.skipAndContinue).keepsLetterMouseEvents()
+                        Button("Continue with current setup", action: viewModel.skipAndContinue)
                     }
                 }
                 .buttonStyle(.plain).foregroundStyle(parchment.seal)
@@ -262,7 +249,6 @@ struct HowlerView: View {
                     }
                 }
                 .frame(height: CGFloat(min(3, waiting.count)) * 36)
-                .keepsLetterMouseEvents()
             }
         }
         .font(Lettering.marginalia(12))

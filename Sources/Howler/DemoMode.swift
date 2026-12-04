@@ -6,7 +6,7 @@ import SwiftUI
 /// `HOWLER_DEMO=1 swift run Howler` opens the letter with an attachment and writes a
 /// scripted answer, without any network or API key. Used to check the look and motion.
 ///
-/// Variants: `HOWLER_DEMO=setup` (no model yet), `empty` (configured blank letter), `long` (overflows an A4 page),
+/// Variants: `HOWLER_DEMO=setup` (no model yet), `empty` (configured blank letter), `long` (overflows the letter),
 /// `multi` (a follow-up question), `reread` (`long` with a long follow-up, for scrolling down while it is written), `queue` (screenshot with two waiting questions), `burn` (dismissed once written), `image` (a captured screen region),
 /// `settings` (the Settings window with a synthetic setup; `HOWLER_DEMO_PROVIDER=anthropic` shows a demo one,
 /// `HOWLER_DEMO_TAB=general|prompt|shortcut` opens that tab, `cycle` switches tabs every 1.5 s; without a

@@ -66,91 +66,44 @@ final class LetterGeometryTests: XCTestCase {
         XCTAssertEqual(fromBottomLeft.maxY, frame.maxY)
     }
 
-    func testResizeStopsAtVisibleScreenEdges() {
-        let larger = LetterGeometry.resized(frame, edges: [.left, .bottom], by: CGPoint(x: -2000, y: -2000),
+    func testResizeNearTheEdgeDoesNotSnapTheShadowBackOnScreen() {
+        let dropped = CGRect(x: -676, y: -168, width: 712, height: 400)
+        let larger = LetterGeometry.resized(dropped, edges: .right, by: CGPoint(x: 12, y: 0),
                                             in: screen, minimum: minimum)
-        XCTAssertEqual(larger.origin, screen.origin)
-        XCTAssertEqual(larger.maxX, frame.maxX)
-        XCTAssertEqual(larger.maxY, frame.maxY)
+        XCTAssertEqual(larger.origin, dropped.origin)
+        XCTAssertEqual(larger.size, CGSize(width: 724, height: 400))
     }
 
-    func testAutomaticHeightKeepsNewWidthAndTopAndStopsAtScreenBottom() {
-        let moved = CGRect(x: -1000, y: -75, width: 620, height: 372)
-        let resized = LetterGeometry.sized(moved, in: screen, content: LetterContentHeight(desired: 1600),
-                                            configured: true, manualHeight: nil)
-        XCTAssertEqual(resized.minX, moved.minX)
-        XCTAssertEqual(resized.width, moved.width)
-        XCTAssertEqual(resized.maxY, moved.maxY)
-        XCTAssertEqual(resized.minY, screen.minY)
+    func testVisiblePaperStaysAtTheReleasedPositionEvenWhenItsShadowCrossesAnEdge() {
+        let dropped = CGRect(x: -676, y: -168, width: 712, height: 400)
+        XCTAssertEqual(LetterGeometry.restored(dropped, on: [screen], fallback: screen), dropped)
     }
 
-    func testDefaultAndRestoredFramesFitSmallerDisplays() {
+    func testTallLetterCanKeepItsExactFrameAcrossTwoDisplays() {
+        let other = CGRect(x: 0, y: 0, width: 1280, height: 660)
+        let spanning = CGRect(x: -300, y: 90, width: 712, height: 580)
+        XCTAssertEqual(LetterGeometry.restored(spanning, on: [screen, other], fallback: screen), spanning)
+    }
+
+    func testOffscreenLetterIsRecoveredAfterItsDisplayIsRemoved() {
+        let missingDisplay = CGRect(x: 200, y: 180, width: 712, height: 400)
+        let recovered = LetterGeometry.restored(missingDisplay, on: [screen], fallback: screen)
+        XCTAssertTrue(screen.contains(recovered))
+        XCTAssertEqual(recovered.size, missingDisplay.size)
+    }
+
+    func testAMinimumSizedLetterStillFitsOnASmallerDisplay() {
+        let small = CGRect(x: 400, y: -900, width: 500, height: 350)
+        let initial = LetterGeometry.defaultFrame(in: small, paperHeight: 300)
+        XCTAssertEqual(initial, small)
+        XCTAssertEqual(LetterGeometry.restored(initial, on: [small], fallback: small), small)
+    }
+
+    func testDefaultSetupFrameFitsOnANarrowDisplay() {
         let small = CGRect(x: 400, y: -900, width: 500, height: 480)
         let new = LetterGeometry.defaultFrame(in: small, paperHeight: 230)
         XCTAssertTrue(small.contains(new))
         XCTAssertEqual(new.width, small.width)
         XCTAssertEqual(new.height, 302)
-        let restored = LetterGeometry.fitted(frame, in: small)
-        XCTAssertTrue(small.contains(restored))
-        XCTAssertEqual(restored, LetterGeometry.fitted(restored, in: small))
-    }
-
-    func testUndersizedLetterReturnsToTheMinimumWhenTheDisplayHasRoom() {
-        let undersized = CGRect(x: -1250, y: 200, width: 500, height: 322)
-        let result = LetterGeometry.sized(undersized, in: screen, content: LetterContentHeight(),
-                                           configured: true, manualHeight: undersized.height)
-        XCTAssertEqual(result.size, CGSize(width: 552, height: 372))
-        XCTAssertEqual(result.minX, undersized.minX)
-        XCTAssertEqual(result.maxY, undersized.maxY)
-    }
-
-    func testAReallySmallDisplayStillContainsTheLetter() {
-        let small = CGRect(x: 400, y: -900, width: 500, height: 350)
-        let initial = LetterGeometry.defaultFrame(in: small, paperHeight: 300)
-        let result = LetterGeometry.sized(initial, in: small, content: LetterContentHeight(),
-                                           configured: true, manualHeight: 400)
-        XCTAssertEqual(result, small)
-    }
-
-    func testAutomaticHeightPreservesTopAndWidthAfterMovingOrChangingWidth() {
-        let content = LetterContentHeight(desired: 475, minimum: 180)
-        let resized = LetterGeometry.sized(frame, in: screen, content: content, configured: true, manualHeight: nil)
-        XCTAssertEqual(resized.height, 547)
-        XCTAssertEqual(resized.maxY, frame.maxY)
-        XCTAssertEqual(resized.minX, frame.minX)
-        XCTAssertEqual(resized.width, frame.width)
-    }
-
-    func testManualHeightIgnoresReplyLengthButLeavesRoomForControlsAndScrolling() {
-        let reply = LetterContentHeight(desired: 900, minimum: 210)
-        let usual = LetterGeometry.sized(frame, in: screen, content: reply, configured: true, manualHeight: 400)
-        XCTAssertEqual(usual, frame)
-
-        let expanded = LetterContentHeight(desired: 1200, minimum: 380)
-        let withPreview = LetterGeometry.sized(usual, in: screen, content: expanded, configured: true, manualHeight: 400)
-        XCTAssertEqual(withPreview.height, 452)
-        XCTAssertEqual(withPreview.maxY, usual.maxY)
-        XCTAssertEqual(LetterGeometry.sized(withPreview, in: screen, content: reply, configured: true, manualHeight: 400), usual)
-    }
-
-    func testOnlyHeightEditsSwitchToManualHeightUntilTheNextLetter() {
-        var placement = LetterPlacement()
-        placement.recordEdit(from: frame, to: frame)
-        XCTAssertNil(placement.editedFrame)
-        let moved = frame.offsetBy(dx: -10, dy: 8)
-        placement.recordEdit(from: frame, to: moved)
-        XCTAssertEqual(placement.editedFrame, moved)
-        XCTAssertNil(placement.manualHeight)
-        let wider = CGRect(origin: moved.origin, size: CGSize(width: 760, height: 400))
-        placement.recordEdit(from: moved, to: wider)
-        XCTAssertNil(placement.manualHeight)
-        let taller = CGRect(origin: moved.origin, size: CGSize(width: 760, height: 420))
-        placement.recordEdit(from: wider, to: taller)
-        XCTAssertEqual(placement.manualHeight, 420)
-        placement.recordEdit(from: taller, to: taller.offsetBy(dx: 10, dy: 0))
-        XCTAssertEqual(placement.manualHeight, 420)
-        placement = LetterPlacement()
-        XCTAssertNil(placement.editedFrame)
-        XCTAssertNil(placement.manualHeight)
     }
 }
