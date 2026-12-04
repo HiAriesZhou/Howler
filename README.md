@@ -136,6 +136,8 @@ The model can't search the web: it answers from what it was trained on, and the 
 | **+ Attach** | Paste from the clipboard, or capture a screen region |
 | **⌘V** | Short text goes into the question. Text of 280+ characters or 3+ lines, or a picture, is sealed as an attachment, including an image copied in a browser or an image file copied in Finder. |
 | **Esc** / bottom-right flame | Burn and clear the letter. Esc first cancels composition, capture or an open preview. |
+| **Drag blank paper** | Move the letter without selecting text or disturbing the conversation. |
+| **Drag any edge or corner** | Resize the letter. Concealing it preserves the size and position; burning it resets both. |
 | **Click outside** | Return focus to the other app; keep the letter and replies. |
 
 Capture and Explain sends your selected region to the configured model immediately and starts an introduction. Pasted text and pictures still wait for you to send. While the model thinks or writes, type follow-ups and press Return to queue them: the introduction appears first, then each answer in order. Use Edit on a waiting question when the input is empty to restore it; sending it again places it at the end. ⏹ stops the current reply and pauses the queue, keeping partial text. Retry reply replaces that attempt; Skip and continue keeps it as incomplete context. Network errors pause the queue too.

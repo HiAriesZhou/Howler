@@ -16,8 +16,8 @@ struct HowlerView: View {
     let showAttachMenu: () -> Void
     var burnLetter: () -> Void = {}
     var registerDismiss: (@escaping () -> Bool) -> Void = { _ in }
-    /// Reports the sheet height the content would like (the controller clamps it).
-    let onDesiredHeight: (CGFloat) -> Void
+    /// 报告内容理想高度，以及让控件和正文滚动区可用的最低高度。
+    let onDesiredHeight: (LetterContentHeight) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var inputFocused: Bool
@@ -53,6 +53,7 @@ struct HowlerView: View {
                 .onHover { hoveringBurn = $0 }
                 .help("Burn this letter · Esc")
                 .accessibilityLabel("Close and clear conversation")
+                .keepsLetterMouseEvents()
                 .padding(.bottom, 8).padding(.trailing, 8)
             }
         }
@@ -78,7 +79,7 @@ struct HowlerView: View {
             focusInput()
         }
         .onChange(of: viewModel.focusTick) { _, _ in focusInput() }
-        .onChange(of: desiredHeight, initial: true) { _, height in onDesiredHeight(height) }
+        .onChange(of: contentHeight, initial: true) { _, height in onDesiredHeight(height) }
         .onChange(of: viewModel.previewAttachment == nil) { _, isEmpty in
             if isEmpty { showingContext = false }
         }
@@ -88,8 +89,9 @@ struct HowlerView: View {
         !viewModel.messages.isEmpty || viewModel.errorText != nil
     }
 
-    private var desiredHeight: CGFloat {
-        headerHeight + (hasTranscript ? transcriptHeight + footerHeight : 0)
+    private var contentHeight: LetterContentHeight {
+        let fixed = headerHeight + (hasTranscript ? footerHeight : 0)
+        return LetterContentHeight(desired: fixed + (hasTranscript ? transcriptHeight : 0), minimum: fixed + 64)
     }
 
     // MARK: Sheet
@@ -109,6 +111,9 @@ struct HowlerView: View {
                     ContextCard(attachment: attachment) {
                         withAnimation(.easeOut(duration: 0.2)) { viewModel.removeAttachment() }
                     }
+                    .keepsLetterMouseEvents()
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 12)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
@@ -116,6 +121,7 @@ struct HowlerView: View {
 
             if hasTranscript {
                 Transcript(viewModel: viewModel, contentHeight: $transcriptHeight)
+                    .keepsLetterMouseEvents(horizontalInset: 16)
                 footer(parchment)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
             } else {
@@ -133,6 +139,7 @@ struct HowlerView: View {
             }
             .buttonStyle(.plain)
             .help(stampHelp)
+            .keepsLetterMouseEvents()
 
             VStack(alignment: .leading, spacing: 3) {
                 TextField("Question", text: $viewModel.input, prompt: Text(placeholder), axis: .vertical)
@@ -148,6 +155,7 @@ struct HowlerView: View {
                     .stroke(parchment.rule, lineWidth: 0.9)
                     .frame(height: 5)
             }
+            .keepsLetterMouseEvents()
             .padding(.top, 9)
 
             if viewModel.queue.active != nil && !viewModel.queue.isPaused {
@@ -158,10 +166,11 @@ struct HowlerView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Lift the quill (stop)")
+                .keepsLetterMouseEvents()
                 .padding(.top, 12)
             }
 
-            sigil
+            sigil.keepsLetterMouseEvents()
         }
         .padding(.leading, 24)
         .padding(.trailing, 48)
@@ -215,6 +224,7 @@ struct HowlerView: View {
                     }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
+                    .keepsLetterMouseEvents()
                     Spacer()
                 }
             }
@@ -223,10 +233,10 @@ struct HowlerView: View {
                     .foregroundStyle(parchment.error).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 16) {
                     if viewModel.queue.active != nil {
-                        Button("Retry reply", action: viewModel.retry)
-                        Button("Skip and continue", action: viewModel.skipAndContinue)
+                        Button("Retry reply", action: viewModel.retry).keepsLetterMouseEvents()
+                        Button("Skip and continue", action: viewModel.skipAndContinue).keepsLetterMouseEvents()
                     } else {
-                        Button("Continue with current setup", action: viewModel.skipAndContinue)
+                        Button("Continue with current setup", action: viewModel.skipAndContinue).keepsLetterMouseEvents()
                     }
                 }
                 .buttonStyle(.plain).foregroundStyle(parchment.seal)
@@ -252,6 +262,7 @@ struct HowlerView: View {
                     }
                 }
                 .frame(height: CGFloat(min(3, waiting.count)) * 36)
+                .keepsLetterMouseEvents()
             }
         }
         .font(Lettering.marginalia(12))
@@ -351,8 +362,6 @@ private struct ContextCard: View {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .strokeBorder(parchment.magic.opacity(0.55), style: StrokeStyle(lineWidth: 0.7, dash: [3, 2]))
         )
-        .padding(.horizontal, 24)
-        .padding(.bottom, 12)
     }
 }
 
@@ -412,6 +421,7 @@ private struct SetupPage: View {
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.defaultAction)
+                .keepsLetterMouseEvents()
             }
         }
         .padding(24)
