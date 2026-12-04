@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Howler — Burn after reading</title>
-  <meta name="description" content="A sealed letter for quick AI questions on macOS. Write on parchment, a quill writes the answer, and the letter burns when you're done. Menu bar, any model, nothing saved.">
+  <meta name="description" content="A sealed letter for quick AI questions on macOS. Write on parchment, a quill writes the answer, and the letter closes with Esc. Menu bar, any model, nothing saved.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f3ead6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#140f0b" media="(prefers-color-scheme: dark)">
@@ -19,7 +19,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="zh_CN">
   <meta property="og:title" content="Howler — Burn after reading">
-  <meta property="og:description" content="A sealed letter for quick AI questions on macOS. A quill writes the answer; the letter burns when you're done.">
+  <meta property="og:description" content="A sealed letter for quick AI questions on macOS. A quill writes the answer; the letter closes with Esc.">
   <meta property="og:image" content="https://howler.arieszhou.com/assets/og-letter-spirit.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:creator" content="@AriesZhou">
   <meta name="twitter:title" content="Howler — Burn after reading">
-  <meta name="twitter:description" content="A sealed letter for quick AI questions on macOS. A quill writes the answer; the letter burns when you're done.">
+  <meta name="twitter:description" content="A sealed letter for quick AI questions on macOS. A quill writes the answer; the letter closes with Esc.">
   <meta name="twitter:image" content="https://howler.arieszhou.com/assets/og-letter-spirit.png">
   <meta name="twitter:image:alt" content="Howler — Burn after reading. A smiling parchment-envelope spirit holds a quill and a letter, with a red H wax seal and embers at its edge.">
   <script type="application/ld+json">
@@ -36,7 +36,7 @@
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
       "name": "Howler",
-      "description": "A sealed letter for your quick questions on macOS. Write on the parchment, a quill writes the answer back, and the letter burns when you're done.",
+      "description": "A sealed letter for your quick questions on macOS. Write on the parchment, a quill writes the answer back, and the letter closes with Esc.",
       "url": "https://howler.arieszhou.com/",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "macOS 14 or later",
@@ -89,8 +89,8 @@
         <h1>Howler</h1>
         <p class="slogan">Burn after reading.</p>
         <p class="lede">
-          <span class="en">A sealed letter for your quick questions on macOS. Write on the parchment, a quill writes the answer back, and the letter burns when you're done.</span>
-          <span class="zh">macOS 上一封用火漆封着的信，专门用来问小问题。在羊皮纸上写下问题，羽毛笔把回答写在下面；读完，信就烧掉。</span>
+          <span class="en">A sealed letter for your quick questions on macOS. Write on the parchment, a quill writes the answer back, and the letter closes with Esc.</span>
+          <span class="zh">macOS 上一封用火漆封着的信，专门用来问小问题。在羊皮纸上写下问题，羽毛笔把回答写在下面。读完按 Esc 关闭。</span>
         </p>
         <div class="actions">
           <a class="btn wax" href="https://github.com/HiAriesZhou/Howler/releases/latest/download/Howler.dmg">
@@ -157,7 +157,7 @@
         </figcaption>
       </figure>
       <div class="feature" id="writing">
-        <img src="assets/letter.webp" width="1200" height="999" loading="lazy" decoding="async" alt="A Howler letter: a question beside a crimson wax seal, and the answer written beneath it with a code block and a list">
+        <img src="assets/letter.webp" width="1200" height="975" loading="lazy" decoding="async" alt="A Howler letter: a question beside a crimson wax seal, and the answer written beneath it with a code block and a list">
         <div class="feature-copy">
           <h3><span class="en">Parchment and a quill</span><span class="zh">羊皮纸与羽毛笔</span></h3>
           <p><span class="en">Deckled edges, fibers, a fold. Your question sits on a ruled line; the answer streams in at a hand's pace, fresh ink glowing gold before it settles to sepia. The sheet grows with the answer, up to an A4 page.</span>
@@ -172,15 +172,15 @@
         <img src="assets/burning.webp" width="960" height="799" loading="lazy" decoding="async" alt="The letter catching fire at its bottom edge, scorch and sparks climbing toward the seal">
         <div class="feature-copy">
           <h3><span class="en">Burn after reading</span><span class="zh">阅后即焚</span></h3>
-          <p><span class="en">Press Esc, and the letter catches fire at its bottom edge. Scorch, embers and sparks climb to the seal, and the conversation goes with them. Nothing is kept.</span>
-          <span class="zh">按 Esc，信纸从底边起火，焦痕、火光和火星一路烧到火漆印，这次对话也随之烧掉，什么都不留。</span></p>
-          <p class="aside"><span class="en">Reduce Motion skips the fire; the letter simply goes.</span><span class="zh">开启“减少动态效果”时不播放燃烧，信纸直接收起。</span></p>
+          <p><span class="en">In the app, press Esc to close the letter and clear the conversation immediately. Use ⌥H to set it aside without losing your place.</span>
+          <span class="zh">在应用中，按 Esc 立即关闭信纸并清空对话。想保留对话，按 ⌥H 暂时收起。</span></p>
+          <p class="aside"><span class="en">The flames are part of the website demo.</span><span class="zh">燃烧效果只在网页演示中播放。</span></p>
           <img class="section-mascot" src="assets/mascot-goodbye.webp" width="384" height="384" alt="" loading="lazy" decoding="async">
         </div>
       </div>
 
       <div class="feature">
-        <img src="assets/letter-dark.webp" width="960" height="799" loading="lazy" decoding="async" alt="The same letter on candlelit paper in Dark Mode">
+        <img src="assets/letter-dark.webp" width="960" height="780" loading="lazy" decoding="async" alt="The same letter on candlelit paper in Dark Mode">
         <div>
           <h3><span class="en">Wax-sealed context, candlelit at night</span><span class="zh">火漆附件，夜里是烛光</span></h3>
           <p><span class="en">Paste a long text or a picture, or capture a region of the screen: it is sealed into an amber seal cut with runes instead of filling your question. The clipboard is read only when you paste.</span>
@@ -222,7 +222,7 @@ Howler check
     <section class="chapter" id="privacy">
       <h2><span class="en">Nothing is saved</span><span class="zh">什么都不保存</span></h2>
       <ul class="vows">
-        <li><span class="en">No chat history, ever. Messages live in memory and burn with the letter.</span><span class="zh">从不保存对话：消息只在内存里，随信纸烧掉。</span></li>
+        <li><span class="en">No chat history, ever. Messages live in memory and are cleared when you close the letter with Esc.</span><span class="zh">从不保存对话：消息只在内存里，按 Esc 关闭信纸时清空。</span></li>
         <li><span class="en">The API key lives in the macOS Keychain and is never printed.</span><span class="zh">API Key 存在 macOS 钥匙串里，从不打印。</span></li>
         <li><span class="en">Requests go straight to the service you chose, never through a relay.</span><span class="zh">请求直接发往你选择的服务，不经过任何中转。</span></li>
         <li><span class="en">No logs, no telemetry, no account.</span><span class="zh">没有日志，没有统计，不需要注册账号。</span></li>

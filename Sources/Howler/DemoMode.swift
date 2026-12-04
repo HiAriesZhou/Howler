@@ -7,12 +7,12 @@ import SwiftUI
 /// scripted answer, without any network or API key. Used to check the look and motion.
 ///
 /// Variants: `HOWLER_DEMO=setup` (no model yet), `empty` (configured blank letter), `long` (overflows the letter),
-/// `multi` (a follow-up question), `reread` (`long` with a long follow-up, for scrolling down while it is written), `queue` (screenshot with two waiting questions), `burn` (dismissed once written), `image` (a captured screen region),
+/// `multi` (a follow-up question), `reread` (`long` with a long follow-up, for scrolling down while it is written), `queue` (screenshot with two waiting questions), `image` (a captured screen region),
 /// `settings` (the Settings window with a synthetic setup; `HOWLER_DEMO_PROVIDER=anthropic` shows a demo one,
 /// `HOWLER_DEMO_TAB=general|prompt|shortcut` opens that tab, `cycle` switches tabs every 1.5 s; without a
 /// model Settings always opens on General; `HOWLER_DEMO_UPDATE=1` shows the update row, `=0.1.9` a
 /// waiting update, `HOWLER_DEMO_SNAPSHOT=out.png` saves the window as a PNG and quits),
-/// `motion` (thinking, then burn), `reopen` (same, interrupted by a new letter). For both, `HOWLER_DEMO_SIZE=min|tall` overrides the paper size.
+/// `dismiss` (press Escape while thinking), `reopen` (press Escape, then open a fresh letter). For both, `HOWLER_DEMO_SIZE=min|tall` overrides the paper size.
 /// `appicon` (renders the app icon into the folder `HOWLER_DEMO_OUT`; see scripts/icon.sh);
 /// `menu` opens the status menu, captures only its window to `HOWLER_DEMO_SNAPSHOT`, then quits;
 /// `HOWLER_DEMO_DARK=1` forces Dark Mode.
@@ -67,8 +67,8 @@ extension PanelController {
             return
         }
         settings.useDemoService(.anthropic)
-        if variant == "motion" || variant == "reopen" {
-            runMotionDemo(reopens: variant == "reopen")
+        if variant == "dismiss" || variant == "reopen" {
+            runDismissDemo(reopens: variant == "reopen")
             return
         }
         if variant == "empty" {
@@ -118,9 +118,6 @@ extension PanelController {
             self?.viewModel.input = question
             self?.viewModel.send()
         }
-        if variant == "burn" {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8.5) { [weak self] in self?.hide() }
-        }
         scheduleLetterSnapshot()
         if variant == "multi" || variant == "reread" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in
@@ -130,7 +127,7 @@ extension PanelController {
         }
     }
 
-    private func runMotionDemo(reopens: Bool) {
+    private func runDismissDemo(reopens: Bool) {
         viewModel.demoStream = { Self.demoStream(repeats: 1) }
         show()
         let paper: CGSize? = switch ProcessInfo.processInfo.environment["HOWLER_DEMO_SIZE"] {
@@ -147,9 +144,14 @@ extension PanelController {
             self?.viewModel.input = "How does an ink pen work?"
             self?.viewModel.send()
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in self?.hide() }
-        if reopens {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.12) { [weak self] in self?.show() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+            guard let self, let escape = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: self.panel.windowNumber, context: nil, characters: "\u{1B}",
+                charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53
+            ) else { return }
+            NSApp.sendEvent(escape)
+            if reopens, !self.isVisible { self.show() }
         }
         scheduleLetterSnapshot()
     }

@@ -22,15 +22,13 @@ final class LetterGeometryTests: XCTestCase {
         for (point, edges) in positions {
             XCTAssertEqual(LetterGeometry.gesture(at: point, in: paper, overChatOrControl: true), .resize(edges))
         }
-        // 火焰位于纸面边缘内缩后的位置。
-        let burnButton = CGPoint(x: paper.maxX - 10, y: paper.minY + 10)
-        XCTAssertNil(LetterGeometry.gesture(at: burnButton, in: paper, overChatOrControl: true))
     }
 
     func testOnlyNonChatPaperCanMoveTheWindow() {
         let paper = LetterGeometry.paper(in: CGRect(origin: .zero, size: frame.size))
         for point in [CGPoint(x: paper.midX, y: paper.midY),
                       CGPoint(x: paper.minX + 12, y: paper.midY),
+                      CGPoint(x: paper.maxX - 10, y: paper.minY + 10),
                       CGPoint(x: paper.midX, y: paper.minY + 18)] {
             XCTAssertEqual(LetterGeometry.gesture(at: point, in: paper, overChatOrControl: false), .move)
             XCTAssertNil(LetterGeometry.gesture(at: point, in: paper, overChatOrControl: true))

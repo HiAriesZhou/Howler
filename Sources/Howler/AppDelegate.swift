@@ -236,12 +236,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func sendFeedback() {
-        panelController?.hide(burning: false)
+        panelController?.conceal()
         Feedback.open()
     }
 
     @objc private func checkForUpdates() {
-        panelController?.hide(burning: false)
+        panelController?.conceal()
         if updater.available != nil {
             updater.installAvailableUpdate()
         } else {
@@ -250,7 +250,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() {
-        panelController?.hide(burning: false)
+        panelController?.conceal()
         settingsController?.show()
     }
 }

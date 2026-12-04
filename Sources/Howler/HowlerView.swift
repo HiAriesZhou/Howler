@@ -13,7 +13,6 @@ struct HowlerView: View {
     let showProviderMenu: () -> Void
     /// Offers "Paste from Clipboard" and "Capture Screen Region".
     let showAttachMenu: () -> Void
-    var burnLetter: () -> Void = {}
     var registerDismiss: (@escaping () -> Bool) -> Void = { _ in }
     /// 报告内容理想纸面高度，由控制器在自动上限内按需展开。
     let onDesiredHeight: (CGFloat) -> Void
@@ -24,35 +23,16 @@ struct HowlerView: View {
     @State private var transcriptHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
     @State private var showingContext = false
-    @State private var hoveringBurn = false
 
     var body: some View {
         let parchment = Parchment.forScheme(viewModel.candlelit ? .dark : .light)
         ZStack(alignment: .top) {
             SheetShadow()
-            ZStack(alignment: .top) {
-                sheet(parchment)
-                if settings.isConfigured {
-                    letter(parchment)
-                } else {
-                    SetupPage(openSettings: openSettings)
-                }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                Button(action: burnLetter) {
-                    Image(systemName: "flame")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(parchment.seal)
-                        .frame(width: 40, height: 40)
-                        .background(parchment.seal.opacity(hoveringBurn ? 0.10 : 0), in: Circle())
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .onHover { hoveringBurn = $0 }
-                .help("Burn this letter · Esc")
-                .accessibilityLabel("Close and clear conversation")
-                .keepsLetterMouseEvents()
-                .padding(.bottom, 8).padding(.trailing, 8)
+            sheet(parchment)
+            if settings.isConfigured {
+                letter(parchment)
+            } else {
+                SetupPage(openSettings: openSettings)
             }
         }
         .padding(margins)
@@ -270,13 +250,12 @@ struct HowlerView: View {
                         .truncationMode(.middle)
                 }
                 Spacer(minLength: 16)
-                Text("↩ write · ⌘C copy · esc burn")
+                Text("↩ write · ⌘C copy · Esc close")
             }
             .font(Lettering.marginalia(11.5))
             .foregroundStyle(parchment.fadedInk)
         }
-        .padding(.leading, 26)
-        .padding(.trailing, 60)
+        .padding(.horizontal, 26)
         .padding(.top, 2)
         .padding(.bottom, 14)
     }
@@ -348,7 +327,7 @@ private struct EmptyPage: View {
                 .font(Lettering.script(23))
                 .foregroundStyle(parchment.fadedInk.opacity(0.8))
                 .contentTransition(.opacity)
-            Text("↩ send · ⌥↩ new line · esc burn")
+            Text("↩ send · ⌥↩ new line · Esc close")
                 .font(Lettering.marginalia(11.5))
                 .foregroundStyle(parchment.fadedInk.opacity(0.6))
             Spacer(minLength: 0)
@@ -392,15 +371,13 @@ private struct SetupPage: View {
                 .buttonStyle(.plain)
                 .keyboardShortcut(.defaultAction)
                 .keepsLetterMouseEvents()
-                .padding(.trailing, 28)
             }
         }
         .padding(24)
     }
 }
 
-/// Cast separately from the sheet so it can fade while the paper burns. The sheet's
-/// own area is cut out, so holes burned in the paper show the desktop, not a backing.
+/// 纸面的投影不接收鼠标事件。
 struct SheetShadow: View {
     var body: some View {
         ZStack {

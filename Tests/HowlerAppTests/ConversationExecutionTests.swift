@@ -111,7 +111,7 @@ final class ConversationExecutionTests: XCTestCase {
         model.reset()
     }
 
-    func testFailurePausesRetryReplacesAndBurnRejectsLateResults() async {
+    func testFailurePausesRetryReplacesAndResetRejectsLateResults() async {
         let model = model()
         model.input = "Question"
         model.send()
@@ -128,7 +128,7 @@ final class ConversationExecutionTests: XCTestCase {
         streams[1].finish()
         await waitUntil { self.requests.count == 3 }
         XCTAssertEqual(model.queue.tasks[0].answer, "Replacement")
-        model.burn()
+        model.reset()
         streams[2].yield("Stale")
         streams[2].finish()
         for _ in 0..<20 { await Task.yield() }
@@ -200,11 +200,11 @@ final class ConversationExecutionTests: XCTestCase {
         model.reset()
     }
 
-    func testDeferredLongPasteCannotRestoreContentAfterBurn() async {
+    func testDeferredLongPasteCannotRestoreContentAfterReset() async {
         let model = model()
         model.input = "Old draft"
         model.input += String(repeating: " paste", count: 100)
-        model.burn()
+        model.reset()
         model.input = "New letter"
         for _ in 0..<20 { await Task.yield() }
         XCTAssertEqual(model.input, "New letter")
