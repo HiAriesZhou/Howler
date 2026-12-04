@@ -106,4 +106,73 @@ final class LetterGeometryTests: XCTestCase {
         XCTAssertEqual(new.width, small.width)
         XCTAssertEqual(new.height, 302)
     }
+
+    func testAutoHeightExpandsWithContentUpToTheAutoLimit() {
+        let base = CGRect(x: -1100, y: 300, width: 712, height: 372)
+        let medium = LetterGeometry.autoSized(base, in: screen, desiredPaperHeight: 440, configured: true)
+        XCTAssertEqual(LetterGeometry.paper(in: medium).height, 440)
+        XCTAssertEqual(medium.minX, base.minX)
+        XCTAssertEqual(medium.width, base.width)
+        XCTAssertEqual(medium.maxY, base.maxY)
+
+        let long = LetterGeometry.autoSized(medium, in: screen, desiredPaperHeight: 1600, configured: true)
+        XCTAssertEqual(LetterGeometry.paper(in: long).height, LetterGeometry.maxAutoPaperHeight)
+        XCTAssertEqual(long.minX, base.minX)
+        XCTAssertEqual(long.width, base.width)
+        XCTAssertEqual(long.maxY, base.maxY)
+    }
+
+    func testAutoHeightKeepsEdgePlacementWithoutSnappingBack() {
+        let edge = CGRect(x: -676, y: 200, width: 712, height: 372)
+        let expanded = LetterGeometry.autoSized(edge, in: screen, desiredPaperHeight: 1600, configured: true)
+        XCTAssertEqual(expanded.minX, edge.minX)
+        XCTAssertEqual(expanded.width, edge.width)
+        XCTAssertEqual(expanded.maxY, edge.maxY)
+        XCTAssertEqual(LetterGeometry.paper(in: expanded).height, LetterGeometry.maxAutoPaperHeight)
+    }
+
+    func testAutoHeightStopsAtScreenBottomAndDoesNotJumpWhenAlreadyLower() {
+        let nearBottom = CGRect(x: -1100, y: -72, width: 712, height: 372)
+        let expanded = LetterGeometry.autoSized(nearBottom, in: screen, desiredPaperHeight: 1600, configured: true)
+        XCTAssertEqual(expanded.maxY, nearBottom.maxY)
+        XCTAssertEqual(LetterGeometry.paper(in: expanded).minY, screen.minY)
+
+        let lower = CGRect(x: -1100, y: -172, width: 712, height: 372)
+        XCTAssertEqual(LetterGeometry.autoSized(lower, in: screen, desiredPaperHeight: 1600, configured: true), lower)
+    }
+
+    func testAlreadyExpandedLetterDoesNotShrinkWithContentOrAfterMovingToAnEdge() {
+        let expanded = CGRect(x: -676, y: -168, width: 712, height: 620)
+        XCTAssertEqual(LetterGeometry.autoSized(expanded, in: screen, desiredPaperHeight: 380, configured: true), expanded)
+        let taller = CGRect(x: -676, y: -168, width: 712, height: 700)
+        XCTAssertEqual(LetterGeometry.autoSized(taller, in: screen, desiredPaperHeight: 1600, configured: true), taller)
+    }
+
+    func testOnlyHeightEditsLockManualHeightUntilReset() {
+        var placement = LetterPlacement()
+        let moved = frame.offsetBy(dx: -16, dy: 12)
+        placement.recordEdit(from: frame, to: moved)
+        XCTAssertEqual(placement.savedFrame, moved)
+        XCTAssertFalse(placement.hasManualHeight)
+
+        let wider = CGRect(origin: moved.origin, size: CGSize(width: 760, height: moved.height))
+        placement.recordEdit(from: moved, to: wider)
+        XCTAssertFalse(placement.hasManualHeight)
+
+        let expanded = LetterGeometry.autoSized(wider, in: screen, desiredPaperHeight: 480, configured: true)
+        placement.saveFrame(expanded)
+        XCTAssertEqual(placement.savedFrame, expanded)
+        XCTAssertFalse(placement.hasManualHeight)
+
+        let taller = CGRect(origin: expanded.origin, size: CGSize(width: 760, height: 600))
+        placement.recordEdit(from: expanded, to: taller)
+        XCTAssertTrue(placement.hasManualHeight)
+
+        placement.recordEdit(from: taller, to: taller.offsetBy(dx: 10, dy: 0))
+        XCTAssertTrue(placement.hasManualHeight)
+
+        placement = LetterPlacement()
+        XCTAssertNil(placement.savedFrame)
+        XCTAssertFalse(placement.hasManualHeight)
+    }
 }

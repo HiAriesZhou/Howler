@@ -21,7 +21,10 @@ enum LetterGeometry {
     // 保留输入框和两侧控件的空间，同时让正文在窄窗口里可读。
     static let minPaperWidth: CGFloat = 480
     static let minPaperHeight: CGFloat = 300
+    // 聊天内容自动向下展开的纸面高度上限，超出后在纸内滚动。
+    static let maxAutoPaperHeight: CGFloat = 560
     static let setupPaperHeight: CGFloat = 230
+    static let sizeTolerance: CGFloat = 0.5
     private static let edgeWidth: CGFloat = 7
     private static let cornerSize: CGFloat = 22
     private static let reachablePaperSize: CGFloat = 24
@@ -96,6 +99,18 @@ enum LetterGeometry {
         return reachable ? frame : fitted(frame, in: fallback)
     }
 
+    /// 随聊天内容向下扩展高度，不超过自动上限和当前屏幕底边；不改变水平位置、宽度和顶部。
+    static func autoSized(_ frame: CGRect, in visible: CGRect, desiredPaperHeight: CGFloat, configured: Bool) -> CGRect {
+        guard configured else { return frame }
+        let minHeight = windowSize(paperHeight: minPaperHeight).height
+        let maxAutoHeight = windowSize(paperHeight: maxAutoPaperHeight).height
+        let targetHeight = min(max(windowSize(paperHeight: desiredPaperHeight).height, minHeight), maxAutoHeight)
+        // 纸面底边不超过屏幕可用区底边；若窗口已被拖得更低，保持现有高度不回弹。
+        let screenCap = min(visible.height, frame.maxY - visible.minY + margins.bottom)
+        let height = max(frame.height, min(targetHeight, screenCap))
+        return CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
+    }
+
     static func resized(_ frame: CGRect, edges: LetterEdges, by delta: CGPoint,
                         in visible: CGRect, minimum: CGSize) -> CGRect {
         let x = resizedSpan(frame.minX...frame.maxX, lowerEdge: .left, upperEdge: .right,
@@ -112,5 +127,23 @@ enum LetterGeometry {
         let anchor = movesLower ? span.upperBound : span.lowerBound
         let length = max(minimum, span.upperBound - span.lowerBound + (movesLower ? -delta : delta))
         return movesLower ? (anchor - length)...anchor : anchor...(anchor + length)
+    }
+}
+
+/// 保存同一封信的位置和大小；只有手动改高才停止自动展开。
+struct LetterPlacement {
+    private(set) var savedFrame: CGRect?
+    private(set) var hasManualHeight = false
+
+    mutating func recordEdit(from before: CGRect, to after: CGRect) {
+        guard before != after else { return }
+        saveFrame(after)
+        if abs(before.height - after.height) > LetterGeometry.sizeTolerance {
+            hasManualHeight = true
+        }
+    }
+
+    mutating func saveFrame(_ frame: CGRect) {
+        savedFrame = frame
     }
 }

@@ -15,9 +15,14 @@ struct HowlerView: View {
     let showAttachMenu: () -> Void
     var burnLetter: () -> Void = {}
     var registerDismiss: (@escaping () -> Bool) -> Void = { _ in }
+    /// 报告内容理想纸面高度，由控制器在自动上限内按需展开。
+    let onDesiredHeight: (CGFloat) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var inputFocused: Bool
+    @State private var headerHeight: CGFloat = 0
+    @State private var transcriptHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
     @State private var unfolded = true
     @State private var showingContext = false
     @State private var hoveringBurn = false
@@ -73,6 +78,7 @@ struct HowlerView: View {
             focusInput()
         }
         .onChange(of: viewModel.focusTick) { _, _ in focusInput() }
+        .onChange(of: desiredPaperHeight, initial: true) { _, height in onDesiredHeight(height) }
         .onChange(of: viewModel.previewAttachment == nil) { _, isEmpty in
             if isEmpty { showingContext = false }
         }
@@ -87,6 +93,10 @@ struct HowlerView: View {
             || viewModel.queue.isPaused || !viewModel.queue.waiting.isEmpty
     }
 
+    private var desiredPaperHeight: CGFloat {
+        headerHeight + (hasChatContent ? transcriptHeight : 0) + (hasTranscript ? footerHeight : 0)
+    }
+
     // MARK: Sheet
 
     private func sheet(_ parchment: Parchment) -> some View {
@@ -98,8 +108,9 @@ struct HowlerView: View {
     private func letter(_ parchment: Parchment) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             header(parchment)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
             if hasChatContent {
-                Transcript(viewModel: viewModel, revealsAttachment: showingContext) {
+                Transcript(viewModel: viewModel, contentHeight: $transcriptHeight, revealsAttachment: showingContext) {
                     taskControls(parchment)
                     if showingContext, let attachment = viewModel.previewAttachment {
                         ContextCard(attachment: attachment) {
@@ -111,7 +122,10 @@ struct HowlerView: View {
                     }
                 }
                 .keepsLetterMouseEvents(horizontalInset: 16)
-                if hasTranscript { footer(parchment) }
+                if hasTranscript {
+                    footer(parchment)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
+                }
             } else {
                 EmptyPage(hasAttachment: viewModel.attachment != nil)
             }

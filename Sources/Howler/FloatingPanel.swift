@@ -4,7 +4,7 @@ import SwiftUI
 /// 无边框的浮动信纸可以接收键盘输入，但不会激活 Howler 或把前台应用切走。
 final class FloatingPanel: NSPanel {
     var onDismiss: (() -> Void)?
-    var onFrameEdit: ((CGRect) -> Void)?
+    var onFrameEdit: ((CGRect, CGRect) -> Void)?
     var frameGesturesEnabled = true
     var isDraggingFrame: Bool { drag != nil }
     var minimumFrameSize = LetterGeometry.minimumWindowSize(configured: false)
@@ -100,7 +100,7 @@ final class FloatingPanel: NSPanel {
     func finishFrameGesture() {
         guard let drag else { return }
         self.drag = nil
-        if frame != drag.initialFrame { onFrameEdit?(frame) }
+        if frame != drag.initialFrame { onFrameEdit?(drag.initialFrame, frame) }
     }
 
     private struct FrameDrag {
