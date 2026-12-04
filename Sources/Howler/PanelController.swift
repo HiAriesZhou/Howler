@@ -15,10 +15,6 @@ final class PanelController {
     private var placement = LetterPlacement()
     private var keyMonitor: Any?
     var dismissLocalInteraction: (() -> Bool)?
-    private var isHiding = false
-    private var burnCompletion: DispatchWorkItem?
-    private var burnID: UUID?
-    private var letterContent: NSView?
     private var captureInProgress = false
     private var cancellables: Set<AnyCancellable> = []
 
@@ -38,13 +34,11 @@ final class PanelController {
                 openSettings: openSettings,
                 showProviderMenu: { [weak self] in self?.showServiceMenu() },
                 showAttachMenu: { [weak self] in self?.showAttachMenu() },
-                burnLetter: { [weak self] in self?.hide() },
                 registerDismiss: { [weak self] dismiss in self?.dismissLocalInteraction = dismiss },
                 onDesiredHeight: { [weak self] height in self?.setDesiredPaperHeight(height) }
             )
         )
         hosting.sizingOptions = []
-        letterContent = hosting
         panel.contentView = hosting
         viewModel.captureScreenRegion = { [weak self] completion in
             guard let self else { return completion(nil) }
@@ -55,7 +49,7 @@ final class PanelController {
             work()
             self.panel.makeKeyAndOrderFront(nil)
         }
-        panel.onDismiss = { [weak self] in self?.hide() }
+        panel.onDismiss = { [weak self] in self?.closeLetter() }
         panel.onFrameEdit = { [weak self] before, after in self?.recordFrameEdit(from: before, to: after) }
 
         settings.objectWillChange
@@ -71,13 +65,12 @@ final class PanelController {
     var isVisible: Bool { panel.isVisible }
 
     func toggle() {
-        if panel.isVisible && panel.isKeyWindow && !isHiding { conceal() } else { show() }
+        if panel.isVisible && panel.isKeyWindow { conceal() } else { show() }
     }
 
     func show() { show(restoring: nil) }
 
     private func show(restoring previousFrame: CGRect?) {
-        if isHiding { finishHiding() } // summoned again mid-burn: a fresh letter
         settings.reload()
         updateResizeMinimum()
         if !panel.isVisible { restoreFrame(previousFrame) }
@@ -91,7 +84,6 @@ final class PanelController {
 
     /// Temporarily put the letter aside without changing its conversation or queue.
     func conceal() {
-        guard !isHiding else { return }
         panel.finishFrameGesture()
         if panel.isVisible { placement.saveFrame(panel.frame) }
         removeMonitors()
@@ -99,53 +91,16 @@ final class PanelController {
         viewModel.setVisible(false)
     }
 
-    /// Compatibility entry for existing settings, feedback and updater callers.
-    func hide(burning: Bool = true) {
-        if !burning { conceal(); return }
-        guard panel.isVisible, !isHiding else { return }
-        isHiding = true
-        panel.frameGesturesEnabled = false
-        panel.finishFrameGesture()
+    /// 立即关闭并清空对话。先取消请求，再将视图标为不可见，避免推进排队任务。
+    func closeLetter() {
+        guard panel.isVisible else { return }
         removeMonitors()
-        let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        var snapshot: NSImage?
-        if !reduced, let content = panel.contentView,
-           let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) {
-            content.cacheDisplay(in: content.bounds, to: bitmap)
-            let image = NSImage(size: content.bounds.size)
-            image.addRepresentation(bitmap)
-            snapshot = image
-        }
-        viewModel.burn() // invalidate requests and clear content before the animation
-        viewModel.setVisible(false)
-        guard let snapshot else { finishHiding(); return }
-        let frameMargins = LetterGeometry.margins
-        let margins = EdgeInsets(top: frameMargins.top, leading: frameMargins.left,
-                                 bottom: frameMargins.bottom, trailing: frameMargins.right)
-        let hosting = NSHostingView(rootView: BurningSnapshot(image: snapshot, margins: margins,
-                                                               start: CACurrentMediaTime()))
-        hosting.sizingOptions = []
-        panel.contentView = hosting
-        let id = UUID()
-        burnID = id
-        let completion = DispatchWorkItem { [weak self] in
-            guard let self, self.burnID == id else { return }
-            self.finishHiding()
-        }
-        burnCompletion = completion
-        DispatchQueue.main.asyncAfter(deadline: .now() + LetterBurnFront.duration, execute: completion)
-    }
-
-    private func finishHiding() {
-        burnCompletion?.cancel()
-        burnCompletion = nil
-        burnID = nil
         panel.orderOut(nil)
-        panel.contentView = letterContent
+        panel.finishFrameGesture()
+        viewModel.reset()
+        viewModel.setVisible(false)
         desiredPaperHeight = 0
         placement = LetterPlacement()
-        isHiding = false
-        panel.frameGesturesEnabled = true
     }
 
     // MARK: Layout
@@ -160,20 +115,19 @@ final class PanelController {
     }
 
     private func setDesiredPaperHeight(_ height: CGFloat) {
-        guard !isHiding, abs(height - desiredPaperHeight) > LetterGeometry.sizeTolerance else { return }
+        guard abs(height - desiredPaperHeight) > LetterGeometry.sizeTolerance else { return }
         desiredPaperHeight = height
         applyAutoHeight()
     }
 
     private func recordFrameEdit(from before: CGRect, to after: CGRect) {
-        guard !isHiding else { return }
         placement.recordEdit(from: before, to: after)
         if abs(before.width - after.width) > LetterGeometry.sizeTolerance { applyAutoHeight() }
     }
 
     /// 未手动改高时，随聊天内容向下展开到自动上限，不移动左右和顶部。
     private func applyAutoHeight() {
-        guard panel.isVisible, !isHiding, !panel.isDraggingFrame, !placement.hasManualHeight,
+        guard panel.isVisible, !panel.isDraggingFrame, !placement.hasManualHeight,
               let visible = FloatingPanel.visibleFrame(for: panel.frame) else { return }
         let newFrame = LetterGeometry.autoSized(panel.frame, in: visible,
                                                 desiredPaperHeight: desiredPaperHeight,
@@ -202,7 +156,7 @@ final class PanelController {
 
     /// 只响应屏幕变化，不在拖动结束时把贴边窗口拉回屏幕内。
     private func recoverVisibleFrame() {
-        guard panel.isVisible, !isHiding, !panel.isDraggingFrame,
+        guard panel.isVisible, !panel.isDraggingFrame,
               let visible = FloatingPanel.visibleFrame(for: panel.frame) else { return }
         let recovered = recoveredFrame(panel.frame, fallback: visible)
         if recovered != panel.frame { panel.setFrame(recovered, display: true) }
@@ -247,7 +201,6 @@ final class PanelController {
             completion(.failure(ScreenCaptureError.permissionNeeded))
             return
         }
-        if isHiding { finishHiding() }
         captureInProgress = true
         let wasVisible = panel.isVisible
         let wasKey = panel.isKeyWindow
@@ -302,7 +255,7 @@ final class PanelController {
             return false
         }
         if dismissLocalInteraction?() == true { return true }
-        hide()
+        closeLetter()
         return true
     }
 

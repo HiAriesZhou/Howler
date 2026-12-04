@@ -10,7 +10,7 @@
 
 <p align="center">
   A sealed letter for your quick questions on macOS.<br>
-  Write on the parchment, a quill writes the answer back, and the letter burns when you're done.
+  Write on the parchment, and a quill writes back. Press Esc when you're done.
 </p>
 
 <p align="center">
@@ -36,23 +36,16 @@
 
 Press **⌥H** anywhere. A letter settles at the top of the screen, already sealed in wax.
 
-- **Parchment, not a text box.** The paper has deckled edges, fibers and a fold crease. The newest exchange appears first. The sheet grows downward with the reply up to a compact height limit (or the screen bottom), then stays in place while longer replies, the queue, and open attachments scroll inside. Resizing the height manually locks it until you burn the letter. Sending a question returns to the top.
+- **Parchment, not a text box.** The paper has deckled edges, fibers and a fold crease. The newest exchange appears first. The sheet grows downward with the reply up to a compact height limit (or the screen bottom), then stays in place while longer replies, the queue, and open attachments scroll inside. Resizing the height manually locks it until you close the letter. Sending a question returns to the top.
 - **A quill that writes.** Answers stream in at a hand's pace. Fresh ink glows gold before it settles to sepia, and the quill rests after the last word. While the model thinks, the quill hovers and counts the seconds.
 - **Wax seals.** The crimson seal names the model writing to you. Paste a long text or a picture, or capture a region of the screen, and it is sealed into an amber seal cut with runes instead of filling your question.
-- **Burn after reading.** Press Esc or click the flame to clear the conversation. A narrow line of fire crosses the paper from the bottom-right corner. Reopen Howler during the burn to start a fresh letter without waiting.
+- **Burn after reading.** Press Esc to close the letter and clear the conversation immediately. Press ⌥H instead if you want to set it aside and come back to it later.
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/burning.png" alt="The letter burning from its bottom edge"></td>
-    <td width="50%"><img src="docs/images/letter-dark.png" alt="The letter on candlelit paper in Dark Mode"></td>
-  </tr>
-  <tr>
-    <td align="center"><em>Esc, and it burns</em></td>
-    <td align="center"><em>Candlelit paper in Dark Mode</em></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/letter-dark.png" width="540" alt="The letter on candlelit paper in Dark Mode">
+</p>
 
-Reduce Motion skips the fire and the small movements of the wax seal and quill. Replies appear as text arrives.
+Reduce Motion turns off movement in the wax seal and quill. Replies appear as text arrives.
 
 ## Install
 
@@ -73,7 +66,7 @@ Releases before v0.1.4 were ad-hoc signed. If Gatekeeper stops one of those, rig
 
 ## Set up a model
 
-When Howler detects models in a running local Magpie app, Settings → General offers **Subscription**. Pick a model marked **Images** for screenshots. You can switch to **API Key** to use your own provider key. Howler remembers both setups. Burning clears the letter in Howler. Magpie and its model provider manage their own records.
+When Howler detects models in a running local Magpie app, Settings → General offers **Subscription**. Pick a model marked **Images** for screenshots. You can switch to **API Key** to use your own provider key. Howler remembers both setups. Esc closes the letter and clears the conversation in Howler. Magpie and its model provider manage their own records.
 
 Howler writes with one model service. The setup is short enough to hand to an AI assistant.
 
@@ -135,9 +128,9 @@ The model can't search the web: it answers from what it was trained on, and the 
 | **⌘C** | Copy the latest answer (or click ❧ Copy). With text selected, it copies the selection. |
 | **+ Attach** | Paste from the clipboard, or capture a screen region |
 | **⌘V** | Short text goes into the question. Text of 280+ characters or 3+ lines, or a picture, is sealed as an attachment, including an image copied in a browser or an image file copied in Finder. |
-| **Esc** / bottom-right flame | Burn and clear the letter. Esc first cancels composition, capture or an open preview. |
+| **Esc** | Close the letter and clear the conversation. Esc first cancels composition, capture or an open preview. |
 | **Drag blank paper** | Move the letter without selecting text or disturbing the conversation. |
-| **Drag any edge or corner** | Resize the letter. Concealing it preserves the size and position; burning it resets both. |
+| **Drag any edge or corner** | Resize the letter. Concealing it preserves the size and position; closing it with Esc resets both. |
 | **Click outside** | Return focus to the other app; keep the letter and replies. |
 
 Capture and Explain sends your selected region to the configured model immediately and starts an introduction. Pasted text and pictures still wait for you to send. While the model thinks or writes, type follow-ups and press Return to queue them: the introduction appears first, then each answer in order. Use Edit on a waiting question when the input is empty to restore it; sending it again places it at the end. ⏹ stops the current reply and pauses the queue, keeping partial text. Retry reply replaces that attempt; Skip and continue keeps it as incomplete context. Network errors pause the queue too.
@@ -150,14 +143,14 @@ The Shortcuts app can start the same capture without a keyboard shortcut. Add th
 
 Settings › General › Reply language follows your macOS preferred language by default, regardless of the screenshot language, or lets you choose a language. An explicit language request in a question overrides the default for that turn. Custom system instructions may affect how well the model follows it.
 
-Concealing the letter, clicking outside or opening Settings keeps the conversation in memory. Burning it or quitting clears it; restarting does not restore it. A model setup or key change pauses the queue until you explicitly continue. Leave out passwords and other secrets. Screen capture asks for Screen & System Audio Recording permission the first time. Howler only takes a still image of the region you drag and never records audio; macOS simply grants screen and audio access together.
+Concealing the letter, clicking outside or opening Settings keeps the conversation in memory. Closing it with Esc or quitting clears it; restarting does not restore it. A model setup or key change pauses the queue until you explicitly continue. Leave out passwords and other secrets. Screen capture asks for Screen & System Audio Recording permission the first time. Howler only takes a still image of the region you drag and never records audio; macOS simply grants screen and audio access together.
 
 ## Privacy
 
-- No chat history, ever. Messages and parsed-answer caches are cleared when the letter burns or the app quits. A concealed letter stays in memory. A screen capture uses a temporary PNG that Howler attempts to delete after reading it.
+- No chat history, ever. Messages and parsed-answer caches are cleared when you close the letter with Esc or quit the app. A concealed letter stays in memory. A screen capture uses a temporary PNG that Howler attempts to delete after reading it.
 - Stored: the model setup, its last check, your system prompt instructions, three optional shortcuts and reply language preference (UserDefaults), plus the API key (Keychain).
 - The system prompt carries the date in UTC; tasks add the necessary reply language instruction. They send no full system language list, name, region, time zone or location.
-- The clipboard and the screen are read only when you paste or capture. Capture and Explain sends the selected region immediately. Burning local content does not delete data retained by your model service.
+- The clipboard and the screen are read only when you paste or capture. Capture and Explain sends the selected region immediately. Clearing the local conversation does not delete data retained by your model service.
 - No logs, no telemetry. Network requests use an ephemeral `URLSession`.
 - Update checks fetch `appcast.xml` from Howler's latest GitHub Release, at most once a day, and only after you allow it. They send no system profile; GitHub sees only the request, with the app and Sparkle versions in its User-Agent. Turn them off in Settings › General.
 - The command line never prints the key.
@@ -181,7 +174,7 @@ Debug builds include a demo mode that needs no key and no network:
 
 ```bash
 swift build
-HOWLER_DEMO=1 .build/debug/Howler          # also: long, multi, burn, image, setup, settings
+HOWLER_DEMO=1 .build/debug/Howler          # also: long, multi, dismiss, reopen, image, setup, settings
 HOWLER_DEMO_DARK=1 HOWLER_DEMO=1 .build/debug/Howler
 ```
 

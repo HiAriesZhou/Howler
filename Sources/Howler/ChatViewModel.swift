@@ -108,9 +108,7 @@ final class ChatViewModel: ObservableObject {
         if !value, queue.active?.state == .revealing { quill.snapToEnd() }
     }
 
-    /// The controller retains only a rendered snapshot while the business state is cleared.
-    func burn() { reset() }
-
+    /// Cancels active work and clears the in-memory conversation.
     func reset() {
         conversationID = UUID()
         streamTask?.cancel()

@@ -5,7 +5,6 @@ import SwiftUI
 final class FloatingPanel: NSPanel {
     var onDismiss: (() -> Void)?
     var onFrameEdit: ((CGRect, CGRect) -> Void)?
-    var frameGesturesEnabled = true
     var isDraggingFrame: Bool { drag != nil }
     var minimumFrameSize = LetterGeometry.minimumWindowSize(configured: false)
     fileprivate let controlRegions = NSHashTable<NSView>.weakObjects()
@@ -54,19 +53,15 @@ final class FloatingPanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
-        if frameGesturesEnabled {
-            switch event.type {
-            case .leftMouseDown where beginFrameGesture(event): return
-            case .leftMouseDragged where drag != nil:
-                updateFrameGesture(event)
-                return
-            case .leftMouseUp where drag != nil:
-                finishFrameGesture()
-                return
-            default: break
-            }
+        switch event.type {
+        case .leftMouseDown where beginFrameGesture(event): return
+        case .leftMouseDragged where drag != nil:
+            updateFrameGesture(event)
+        case .leftMouseUp where drag != nil:
+            finishFrameGesture()
+        default:
+            super.sendEvent(event)
         }
-        super.sendEvent(event)
     }
 
     private func beginFrameGesture(_ event: NSEvent) -> Bool {
