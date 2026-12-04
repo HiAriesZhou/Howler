@@ -2,7 +2,7 @@ import AppKit
 import HowlerCore
 import SwiftUI
 
-/// 窗口尺寸由用户决定。排队控件、附件预览和对话可以在纸内滚动。
+/// 聊天内容可随回答向下展开到自动上限，超出后在纸内滚动；用户手动调整高度后保持所选高度。
 /// The page never scrolls on its own to follow the quill.
 ///
 /// A reader at the top stays there and watches the newest answer grow below the line.
@@ -11,6 +11,7 @@ import SwiftUI
 /// Asking a question returns to the top.
 struct Transcript<LeadingContent: View>: View {
     @ObservedObject var viewModel: ChatViewModel
+    @Binding var contentHeight: CGFloat
     let revealsAttachment: Bool
     @ViewBuilder let leadingContent: () -> LeadingContent
     @Environment(\.parchment) private var parchment
@@ -60,6 +61,7 @@ struct Transcript<LeadingContent: View>: View {
                     let previous = layout
                     layout = next
                     scrollOffset = -next.frame.minY
+                    contentHeight = next.frame.height
                     guard let previous else { return }
                     if next.tasks > previous.tasks {
                         scrollToTop(proxy)
