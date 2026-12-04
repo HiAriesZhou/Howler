@@ -3,69 +3,17 @@ import Combine
 import HowlerCore
 import SwiftUI
 
-/// Borderless, non-activating floating panel (Spotlight-style). It can become key so the
-/// text field receives typing without pulling the previously active app to the back.
-final class FloatingPanel: NSPanel {
-    var onDismiss: (() -> Void)?
-    /// Demo mode keeps the letter up while automation tools take focus.
-    var dismissesOnResignKey = false
-
-    init(contentRect: NSRect) {
-        super.init(
-            contentRect: contentRect,
-            styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        isFloatingPanel = true
-        level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        hidesOnDeactivate = false
-        isReleasedWhenClosed = false
-        isMovableByWindowBackground = true
-        backgroundColor = .clear
-        isOpaque = false
-        hasShadow = false // the letter casts its own, softer shadow
-        // Paper is light in every appearance; keep caret, placeholder and selection colors
-        // from following a dark desktop (the sheet itself is dimmed instead, see Parchment).
-        appearance = NSAppearance(named: .aqua)
-        animationBehavior = .none
-    }
-
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-
-    override func cancelOperation(_ sender: Any?) {
-        onDismiss?()
-    }
-
-    /// Losing focus never ends a letter.
-    override func resignKey() {
-        super.resignKey()
-
-    }
-}
-
-/// Hosts the letter. The window is the sheet plus a transparent margin for its shadow and
-/// the seals that overhang its edges; the sheet's height follows its content, from a
-/// note-sized card up to an A4 page (or the screen, if smaller).
+/// Hosts the letter. The window includes transparent margins for the paper's shadow.
 @MainActor
 final class PanelController {
-    static let paperWidth: CGFloat = 640
-    static let minPaperHeight: CGFloat = 250
-    static let setupPaperHeight: CGFloat = 230
-    /// A4 is 1 : √2.
-    static let a4Height = paperWidth * 1.414
-    static let margins = NSEdgeInsets(top: 24, left: 36, bottom: 48, right: 36)
 
     let viewModel: ChatViewModel
     let settings: AppSettings
     let panel: FloatingPanel
     private let openSettings: () -> Void
-    private var desiredPaperHeight = minPaperHeight
-    private var maxPaperHeight = a4Height
+    private var contentHeight = LetterContentHeight()
+    private var placement = LetterPlacement()
     private var keyMonitor: Any?
-    private var mouseMonitor: Any?
     var dismissLocalInteraction: (() -> Bool)?
     private var isHiding = false
     private var burnCompletion: DispatchWorkItem?
@@ -77,10 +25,11 @@ final class PanelController {
         self.settings = settings
         self.openSettings = openSettings
         viewModel = ChatViewModel(settings: settings)
-        panel = FloatingPanel(contentRect: NSRect(origin: .zero, size: Self.windowSize(paperHeight: Self.minPaperHeight)))
+        let size = LetterGeometry.windowSize(paperHeight: LetterGeometry.minPaperHeight)
+        panel = FloatingPanel(contentRect: NSRect(origin: .zero, size: size))
 
-        let margins = Self.margins
-        let hosting = NSHostingView(
+        let margins = LetterGeometry.margins
+        let hosting = LetterHostingView(
             rootView: HowlerView(
                 viewModel: viewModel,
                 settings: settings,
@@ -102,19 +51,19 @@ final class PanelController {
         }
         viewModel.keepingOpen = { [weak self] work in
             guard let self else { return work() }
-            let dismisses = self.panel.dismissesOnResignKey
-            self.panel.dismissesOnResignKey = false
             work()
-            self.panel.dismissesOnResignKey = dismisses
             self.panel.makeKeyAndOrderFront(nil)
         }
-        panel.onDismiss = { [weak self] in
-            MainActor.assumeIsolated { self?.hide() }
-        }
+        panel.onDismiss = { [weak self] in self?.hide() }
+        panel.onFrameEdit = { [weak self] before, after in self?.recordFrameEdit(from: before, to: after) }
 
         settings.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.applyHeight() } }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.refitVisibleFrame() } }
             .store(in: &cancellables)
     }
 
@@ -124,10 +73,12 @@ final class PanelController {
         if panel.isVisible && panel.isKeyWindow && !isHiding { conceal() } else { show() }
     }
 
-    func show() {
+    func show() { show(restoring: nil) }
+
+    private func show(restoring previousFrame: CGRect?) {
         if isHiding { finishHiding() } // summoned again mid-burn: a fresh letter
         settings.reload()
-        if !panel.isVisible { positionOnActiveScreen() }
+        if !panel.isVisible { restoreFrame(previousFrame) }
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
         viewModel.panelDidOpen(
@@ -144,6 +95,7 @@ final class PanelController {
     /// Temporarily put the letter aside without changing its conversation or queue.
     func conceal() {
         guard !isHiding else { return }
+        panel.finishFrameGesture()
         removeMonitors()
         panel.orderOut(nil)
         viewModel.setVisible(false)
@@ -154,6 +106,8 @@ final class PanelController {
         if !burning { conceal(); return }
         guard panel.isVisible, !isHiding else { return }
         isHiding = true
+        panel.frameGesturesEnabled = false
+        panel.finishFrameGesture()
         removeMonitors()
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         var snapshot: NSImage?
@@ -167,13 +121,12 @@ final class PanelController {
         viewModel.burn() // invalidate requests and clear content before the animation
         viewModel.setVisible(false)
         guard let snapshot else { finishHiding(); return }
-        let margins = EdgeInsets(
-            top: Self.margins.top,
-            leading: Self.margins.left,
-            bottom: Self.margins.bottom,
-            trailing: Self.margins.right
-        )
-        panel.contentView = NSHostingView(rootView: BurningSnapshot(image: snapshot, margins: margins, start: Date()))
+        let frameMargins = LetterGeometry.margins
+        let margins = EdgeInsets(top: frameMargins.top, leading: frameMargins.left,
+                                 bottom: frameMargins.bottom, trailing: frameMargins.right)
+        let hosting = NSHostingView(rootView: BurningSnapshot(image: snapshot, margins: margins, start: Date()))
+        hosting.sizingOptions = []
+        panel.contentView = hosting
         let completion = DispatchWorkItem { [weak self] in self?.finishHiding() }
         burnCompletion = completion
         DispatchQueue.main.asyncAfter(deadline: .now() + BurnField.duration, execute: completion)
@@ -184,69 +137,57 @@ final class PanelController {
         burnCompletion = nil
         panel.orderOut(nil)
         panel.contentView = letterContent
-        desiredPaperHeight = Self.minPaperHeight
+        contentHeight = LetterContentHeight()
+        placement = LetterPlacement()
         isHiding = false
+        panel.frameGesturesEnabled = true
     }
 
     // MARK: Layout
 
-    private static func windowSize(paperHeight: CGFloat) -> NSSize {
-        NSSize(
-            width: paperWidth + margins.left + margins.right,
-            height: paperHeight + margins.top + margins.bottom
-        )
+    private var minimumPaperHeight: CGFloat {
+        settings.isConfigured ? LetterGeometry.minPaperHeight : LetterGeometry.setupPaperHeight
     }
 
-    private var paperHeight: CGFloat {
-        if !settings.isConfigured { return Self.setupPaperHeight }
-        return min(max(desiredPaperHeight, Self.minPaperHeight), maxPaperHeight)
-    }
-
-    private func setDesiredPaperHeight(_ height: CGFloat) {
-        guard abs(height - desiredPaperHeight) > 0.5 else { return }
-        desiredPaperHeight = height
+    private func setDesiredPaperHeight(_ height: LetterContentHeight) {
+        guard !isHiding, height != contentHeight else { return }
+        contentHeight = height
         applyHeight()
     }
 
-    /// Grows or shrinks the sheet downward, keeping its top edge where it is. Not animated:
-    /// the quill writes a line at a time, so the sheet already grows in small steps, and a
-    /// window animation would trail the ink and push the top of the page out of view.
+    private func recordFrameEdit(from before: CGRect, to after: CGRect) {
+        guard !isHiding else { return }
+        placement.recordEdit(from: before, to: after)
+        refitVisibleFrame()
+    }
+
+    private func restoreFrame(_ previousFrame: CGRect?) {
+        let anchor = previousFrame ?? placement.editedFrame
+        guard let visible = FloatingPanel.visibleFrame(for: anchor) else { return }
+        let restored = anchor.map { LetterGeometry.fitted($0, in: visible) }
+            ?? LetterGeometry.defaultFrame(in: visible, paperHeight: minimumPaperHeight)
+        layout(restored, in: visible, display: false)
+    }
+
+    private func refitVisibleFrame() {
+        guard panel.isVisible, !isHiding, !panel.isDraggingFrame,
+              let visible = FloatingPanel.visibleFrame(for: panel.frame) else { return }
+        layout(LetterGeometry.fitted(panel.frame, in: visible), in: visible, display: true)
+    }
+
     private func applyHeight() {
-        let size = Self.windowSize(paperHeight: paperHeight)
-        var frame = panel.frame
-        guard abs(frame.height - size.height) > 0.5 else { return }
-        frame.origin.y += frame.height - size.height
-        frame.size = size
-        panel.setFrame(frame, display: true)
+        guard panel.isVisible, !isHiding, !panel.isDraggingFrame,
+              let visible = FloatingPanel.visibleFrame(for: panel.frame) else { return }
+        layout(panel.frame, in: visible, display: true)
     }
 
-    private func positionOnActiveScreen() {
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        guard let visible = screen?.visibleFrame else { return }
-        let paperTop = visible.maxY - visible.height * 0.16
-        maxPaperHeight = max(Self.minPaperHeight, min(Self.a4Height, paperTop - visible.minY - 16))
-        let size = Self.windowSize(paperHeight: paperHeight)
-        panel.setFrame(
-            NSRect(
-                x: visible.midX - size.width / 2,
-                y: paperTop + Self.margins.top - size.height,
-                width: size.width,
-                height: size.height
-            ),
-            display: false
-        )
-    }
-
-    /// The sheet's rectangle in window coordinates.
-    private var paperRect: NSRect {
-        let bounds = panel.contentView?.bounds ?? .zero
-        return NSRect(
-            x: Self.margins.left,
-            y: Self.margins.bottom,
-            width: bounds.width - Self.margins.left - Self.margins.right,
-            height: bounds.height - Self.margins.top - Self.margins.bottom
-        )
+    /// 内容测高只移动底边，不改用户拖过的位置或宽度。
+    private func layout(_ frame: CGRect, in visible: CGRect, display: Bool) {
+        panel.minimumFrameSize = LetterGeometry.windowSize(paperWidth: LetterGeometry.minPaperWidth,
+                                                            paperHeight: contentHeight.minimumPaperHeight(configured: settings.isConfigured))
+        let newFrame = LetterGeometry.sized(frame, in: visible, content: contentHeight,
+                                            configured: settings.isConfigured, manualHeight: placement.manualHeight)
+        if newFrame != panel.frame { panel.setFrame(newFrame, display: display) }
     }
 
     // MARK: Service menu
@@ -294,14 +235,16 @@ final class PanelController {
         let wasKey = panel.isKeyWindow
         let session = viewModel.conversationID
         conceal()
+        let previousFrame = wasVisible ? panel.frame : nil
         ScreenCapture.captureRegion { [weak self] result in
             guard let self else { return }
             self.captureInProgress = false
             guard self.viewModel.conversationID == session else { return }
             if result != nil {
-                self.show()
+                self.show(restoring: previousFrame)
             } else if wasVisible {
                 self.panel.orderFront(nil)
+                self.refitVisibleFrame()
                 self.viewModel.setVisible(true)
                 self.installMonitors()
                 if wasKey { self.panel.makeKey() }
@@ -381,9 +324,7 @@ final class PanelController {
 
     private func removeMonitors() {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
-        if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         keyMonitor = nil
-        mouseMonitor = nil
     }
 }
 

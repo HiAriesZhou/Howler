@@ -55,7 +55,6 @@ enum MenuDemo {
 extension PanelController {
     func runDemo() {
         let variant = ProcessInfo.processInfo.environment["HOWLER_DEMO"] ?? "1"
-        panel.dismissesOnResignKey = false
         if variant == "setup" {
             show()
             return
