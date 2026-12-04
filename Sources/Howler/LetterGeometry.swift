@@ -14,15 +14,6 @@ enum LetterFrameGesture: Equatable {
     case resize(LetterEdges)
 }
 
-struct LetterContentHeight: Equatable {
-    var desired: CGFloat = 0
-    var minimum: CGFloat = 0
-
-    func minimumPaperHeight(configured: Bool) -> CGFloat {
-        configured ? max(minimum, LetterGeometry.minPaperHeight) : LetterGeometry.setupPaperHeight
-    }
-}
-
 /// 以下尺寸以窗口为准，窗口比纸面多出阴影与火漆印所需的透明留白。
 enum LetterGeometry {
     static let margins = NSEdgeInsets(top: 24, left: 36, bottom: 48, right: 36)
@@ -31,18 +22,17 @@ enum LetterGeometry {
     static let minPaperWidth: CGFloat = 480
     static let minPaperHeight: CGFloat = 300
     static let setupPaperHeight: CGFloat = 230
-    static let sizeTolerance: CGFloat = 0.5
-    private static let a4Ratio: CGFloat = 1.414
     private static let edgeWidth: CGFloat = 7
     private static let cornerSize: CGFloat = 22
+    private static let reachablePaperSize: CGFloat = 24
 
     static func windowSize(paperWidth: CGFloat = defaultPaperWidth, paperHeight: CGFloat) -> CGSize {
         CGSize(width: paperWidth + margins.left + margins.right,
                height: paperHeight + margins.top + margins.bottom)
     }
 
-    static func minimumWindowSize(content: LetterContentHeight = .init(), configured: Bool) -> CGSize {
-        windowSize(paperWidth: minPaperWidth, paperHeight: content.minimumPaperHeight(configured: configured))
+    static func minimumWindowSize(configured: Bool) -> CGSize {
+        windowSize(paperWidth: minPaperWidth, paperHeight: configured ? minPaperHeight : setupPaperHeight)
     }
 
     static func paper(in bounds: CGRect) -> CGRect {
@@ -96,47 +86,31 @@ enum LetterGeometry {
                       width: width, height: height)
     }
 
-    static func sized(_ frame: CGRect, in visible: CGRect, content: LetterContentHeight,
-                      configured: Bool, manualHeight: CGFloat?) -> CGRect {
-        let minimum = minimumWindowSize(content: content, configured: configured)
-        let width = min(max(frame.width, minimum.width), visible.width)
-        let paperWidth = width - margins.left - margins.right
-        let automatic = configured ? windowSize(paperHeight: min(content.desired, paperWidth * a4Ratio)).height : minimum.height
-        let availableBelowTop = frame.maxY - visible.minY
-        let requested = manualHeight ?? min(automatic, availableBelowTop)
-        let height = min(max(minimum.height, requested), visible.height)
-        return fitted(CGRect(x: frame.minX, y: frame.maxY - height, width: width, height: height), in: visible)
+    /// 纸面仍可抓取时，恢复用户摆放的位置；只有纸面几乎完全离开所有屏幕才移回。
+    static func restored(_ frame: CGRect, on screens: [CGRect], fallback: CGRect) -> CGRect {
+        let paper = paper(in: frame)
+        let reachable = screens.contains { screen in
+            let overlap = screen.intersection(paper)
+            return !overlap.isNull && overlap.width >= reachablePaperSize && overlap.height >= reachablePaperSize
+        }
+        return reachable ? frame : fitted(frame, in: fallback)
     }
 
     static func resized(_ frame: CGRect, edges: LetterEdges, by delta: CGPoint,
                         in visible: CGRect, minimum: CGSize) -> CGRect {
         let x = resizedSpan(frame.minX...frame.maxX, lowerEdge: .left, upperEdge: .right,
-                            edges: edges, delta: delta.x, limits: visible.minX...visible.maxX, minimum: minimum.width)
+                            edges: edges, delta: delta.x, minimum: min(minimum.width, visible.width))
         let y = resizedSpan(frame.minY...frame.maxY, lowerEdge: .bottom, upperEdge: .top,
-                            edges: edges, delta: delta.y, limits: visible.minY...visible.maxY, minimum: minimum.height)
+                            edges: edges, delta: delta.y, minimum: min(minimum.height, visible.height))
         return CGRect(x: x.lowerBound, y: y.lowerBound, width: x.upperBound - x.lowerBound, height: y.upperBound - y.lowerBound)
     }
 
     private static func resizedSpan(_ span: ClosedRange<CGFloat>, lowerEdge: LetterEdges, upperEdge: LetterEdges,
-                                    edges: LetterEdges, delta: CGFloat, limits: ClosedRange<CGFloat>,
-                                    minimum: CGFloat) -> ClosedRange<CGFloat> {
+                                    edges: LetterEdges, delta: CGFloat, minimum: CGFloat) -> ClosedRange<CGFloat> {
         let movesLower = edges.contains(lowerEdge)
         guard movesLower || edges.contains(upperEdge) else { return span }
         let anchor = movesLower ? span.upperBound : span.lowerBound
-        let available = movesLower ? anchor - limits.lowerBound : limits.upperBound - anchor
-        let length = min(max(minimum, span.upperBound - span.lowerBound + (movesLower ? -delta : delta)), max(0, available))
+        let length = max(minimum, span.upperBound - span.lowerBound + (movesLower ? -delta : delta))
         return movesLower ? (anchor - length)...anchor : anchor...(anchor + length)
-    }
-}
-
-/// 只记录用户操作。程序测高不会变成手动调整，新信也不会继承旧信的摆放。
-struct LetterPlacement {
-    private(set) var editedFrame: CGRect?
-    private(set) var manualHeight: CGFloat?
-
-    mutating func recordEdit(from before: CGRect, to after: CGRect) {
-        guard before != after else { return }
-        editedFrame = after
-        if abs(before.height - after.height) > LetterGeometry.sizeTolerance { manualHeight = after.height }
     }
 }

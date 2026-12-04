@@ -2,17 +2,17 @@ import AppKit
 import HowlerCore
 import SwiftUI
 
-/// Everything written on the letter so far, newest exchange first, right under the writing
-/// line. The page grows downward; once the sheet is full, older exchanges continue below
-/// the fold. The page never scrolls on its own to follow the quill.
+/// 窗口尺寸由用户决定。排队控件、附件预览和对话可以在纸内滚动。
+/// The page never scrolls on its own to follow the quill.
 ///
 /// A reader at the top stays there and watches the newest answer grow below the line.
 /// A reader who has scrolled down keeps their place: when the newest answer grows above
 /// the view, or the next queued exchange begins, the page moves down by the same amount.
 /// Asking a question returns to the top.
-struct Transcript: View {
+struct Transcript<LeadingContent: View>: View {
     @ObservedObject var viewModel: ChatViewModel
-    @Binding var contentHeight: CGFloat
+    let revealsAttachment: Bool
+    @ViewBuilder let leadingContent: () -> LeadingContent
     @Environment(\.parchment) private var parchment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -22,8 +22,8 @@ struct Transcript: View {
     @State private var layout: TranscriptLayout?
 
     /// How close to the top still counts as reading the newest exchange.
-    private static let topSlack: CGFloat = 40
-    private static let topID = "top"
+    private static var topSlack: CGFloat { 40 }
+    private static var topID: String { "top" }
 
     var body: some View {
         let turns = viewModel.turns
@@ -32,6 +32,7 @@ struct Transcript: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 0) {
                     Color.clear.frame(height: 0).id(Self.topID)
+                    leadingContent()
                     VStack(alignment: .leading, spacing: 14) {
                         if let error = viewModel.errorText {
                             ErrorLine(text: error)
@@ -59,7 +60,6 @@ struct Transcript: View {
                     let previous = layout
                     layout = next
                     scrollOffset = -next.frame.minY
-                    contentHeight = next.frame.height
                     guard let previous else { return }
                     if next.tasks > previous.tasks {
                         scrollToTop(proxy)
@@ -75,6 +75,9 @@ struct Transcript: View {
             .coordinateSpace(name: "transcript")
             .scrollIndicators(.never)
             .mask(PageFade())
+            .onChange(of: revealsAttachment) { _, isOpen in
+                if isOpen { scrollToTop(proxy) }
+            }
         }
     }
 

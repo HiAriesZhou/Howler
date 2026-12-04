@@ -11,8 +11,7 @@ final class PanelController {
     let settings: AppSettings
     let panel: FloatingPanel
     private let openSettings: () -> Void
-    private var contentHeight = LetterContentHeight()
-    private var placement = LetterPlacement()
+    private var editedFrame: CGRect?
     private var keyMonitor: Any?
     var dismissLocalInteraction: (() -> Bool)?
     private var isHiding = false
@@ -38,8 +37,7 @@ final class PanelController {
                 showProviderMenu: { [weak self] in self?.showServiceMenu() },
                 showAttachMenu: { [weak self] in self?.showAttachMenu() },
                 burnLetter: { [weak self] in self?.hide() },
-                registerDismiss: { [weak self] dismiss in self?.dismissLocalInteraction = dismiss },
-                onDesiredHeight: { [weak self] height in self?.setDesiredPaperHeight(height) }
+                registerDismiss: { [weak self] dismiss in self?.dismissLocalInteraction = dismiss }
             )
         )
         hosting.sizingOptions = []
@@ -55,15 +53,15 @@ final class PanelController {
             self.panel.makeKeyAndOrderFront(nil)
         }
         panel.onDismiss = { [weak self] in self?.hide() }
-        panel.onFrameEdit = { [weak self] before, after in self?.recordFrameEdit(from: before, to: after) }
+        panel.onFrameEdit = { [weak self] frame in self?.editedFrame = frame }
 
         settings.objectWillChange
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in MainActor.assumeIsolated { self?.applyHeight() } }
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.updateResizeMinimum() } }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in MainActor.assumeIsolated { self?.refitVisibleFrame() } }
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.recoverVisibleFrame() } }
             .store(in: &cancellables)
     }
 
@@ -78,6 +76,7 @@ final class PanelController {
     private func show(restoring previousFrame: CGRect?) {
         if isHiding { finishHiding() } // summoned again mid-burn: a fresh letter
         settings.reload()
+        updateResizeMinimum()
         if !panel.isVisible { restoreFrame(previousFrame) }
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
@@ -137,57 +136,38 @@ final class PanelController {
         burnCompletion = nil
         panel.orderOut(nil)
         panel.contentView = letterContent
-        contentHeight = LetterContentHeight()
-        placement = LetterPlacement()
+        editedFrame = nil
         isHiding = false
         panel.frameGesturesEnabled = true
     }
 
     // MARK: Layout
 
-    private var minimumPaperHeight: CGFloat {
-        settings.isConfigured ? LetterGeometry.minPaperHeight : LetterGeometry.setupPaperHeight
-    }
-
-    private func setDesiredPaperHeight(_ height: LetterContentHeight) {
-        guard !isHiding, height != contentHeight else { return }
-        contentHeight = height
-        applyHeight()
-    }
-
-    private func recordFrameEdit(from before: CGRect, to after: CGRect) {
-        guard !isHiding else { return }
-        placement.recordEdit(from: before, to: after)
-        refitVisibleFrame()
+    private func updateResizeMinimum() {
+        panel.minimumFrameSize = LetterGeometry.minimumWindowSize(configured: settings.isConfigured)
     }
 
     private func restoreFrame(_ previousFrame: CGRect?) {
-        let anchor = previousFrame ?? placement.editedFrame
+        let anchor = previousFrame ?? editedFrame
         guard let visible = FloatingPanel.visibleFrame(for: anchor) else { return }
-        let restored = anchor.map { LetterGeometry.fitted($0, in: visible) }
-            ?? LetterGeometry.defaultFrame(in: visible, paperHeight: minimumPaperHeight)
-        layout(restored, in: visible, display: false)
+        let paperHeight = settings.isConfigured ? LetterGeometry.minPaperHeight : LetterGeometry.setupPaperHeight
+        let frame = anchor.map { recoveredFrame($0, fallback: visible) }
+            ?? LetterGeometry.defaultFrame(in: visible, paperHeight: paperHeight)
+        panel.setFrame(frame, display: false)
     }
 
-    private func refitVisibleFrame() {
+    private func recoveredFrame(_ frame: CGRect, fallback: CGRect) -> CGRect {
+        let recovered = LetterGeometry.restored(frame, on: NSScreen.screens.map(\.visibleFrame), fallback: fallback)
+        if editedFrame != nil { editedFrame = recovered }
+        return recovered
+    }
+
+    /// 只响应屏幕变化，不在拖动结束或对话更新时重新摆放窗口。
+    private func recoverVisibleFrame() {
         guard panel.isVisible, !isHiding, !panel.isDraggingFrame,
               let visible = FloatingPanel.visibleFrame(for: panel.frame) else { return }
-        layout(LetterGeometry.fitted(panel.frame, in: visible), in: visible, display: true)
-    }
-
-    private func applyHeight() {
-        guard panel.isVisible, !isHiding, !panel.isDraggingFrame,
-              let visible = FloatingPanel.visibleFrame(for: panel.frame) else { return }
-        layout(panel.frame, in: visible, display: true)
-    }
-
-    /// 内容测高通常只移动底边；从小屏移到有足够空间的屏幕时，恢复最小宽度。
-    private func layout(_ frame: CGRect, in visible: CGRect, display: Bool) {
-        let configured = settings.isConfigured
-        panel.minimumFrameSize = LetterGeometry.minimumWindowSize(content: contentHeight, configured: configured)
-        let newFrame = LetterGeometry.sized(frame, in: visible, content: contentHeight,
-                                            configured: configured, manualHeight: placement.manualHeight)
-        if newFrame != panel.frame { panel.setFrame(newFrame, display: display) }
+        let recovered = recoveredFrame(panel.frame, fallback: visible)
+        if recovered != panel.frame { panel.setFrame(recovered, display: true) }
     }
 
     // MARK: Service menu
@@ -244,7 +224,7 @@ final class PanelController {
                 self.show(restoring: previousFrame)
             } else if wasVisible {
                 self.panel.orderFront(nil)
-                self.refitVisibleFrame()
+                self.recoverVisibleFrame()
                 self.viewModel.setVisible(true)
                 self.installMonitors()
                 if wasKey { self.panel.makeKey() }
