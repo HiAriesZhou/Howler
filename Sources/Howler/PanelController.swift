@@ -181,12 +181,12 @@ final class PanelController {
         layout(panel.frame, in: visible, display: true)
     }
 
-    /// 内容测高只移动底边，不改用户拖过的位置或宽度。
+    /// 内容测高通常只移动底边；从小屏移到有足够空间的屏幕时，恢复最小宽度。
     private func layout(_ frame: CGRect, in visible: CGRect, display: Bool) {
-        panel.minimumFrameSize = LetterGeometry.windowSize(paperWidth: LetterGeometry.minPaperWidth,
-                                                            paperHeight: contentHeight.minimumPaperHeight(configured: settings.isConfigured))
+        let configured = settings.isConfigured
+        panel.minimumFrameSize = LetterGeometry.minimumWindowSize(content: contentHeight, configured: configured)
         let newFrame = LetterGeometry.sized(frame, in: visible, content: contentHeight,
-                                            configured: settings.isConfigured, manualHeight: placement.manualHeight)
+                                            configured: configured, manualHeight: placement.manualHeight)
         if newFrame != panel.frame { panel.setFrame(newFrame, display: display) }
     }
 
