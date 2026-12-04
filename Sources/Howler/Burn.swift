@@ -5,8 +5,6 @@ import SwiftUI
 /// it. Fire is lit at two points below the bottom edge and climbs, with a ragged front
 /// from layered noise, so the seal and the first line are the last to go.
 struct BurnField {
-    /// Seconds from the first flame to ash. Longer reads as dragging once you're done.
-    static let duration: TimeInterval = 0.6
     /// Points per cell; the images are scaled up smoothly, which softens the front.
     private static let cell: CGFloat = 3
 
@@ -69,12 +67,6 @@ struct BurnField {
             ))
         }
         self.embers = embers
-    }
-
-    /// Burn progress for a moment of the animation: a brief catch, then the fire takes hold.
-    static func progress(elapsed: TimeInterval) -> Double {
-        let t = min(max(elapsed / duration, 0), 1)
-        return -0.04 + 1.12 * pow(t, 1.1)
     }
 
     struct Frame {
@@ -175,82 +167,5 @@ private struct ValueNoise {
 
     private func lattice(_ x: Int, _ y: Int) -> Float {
         Float((SeededRandom.jitter(x &* 7919 &+ y &* 104_729, seed: seed) + 1) / 2)
-    }
-}
-
-/// Draws a burning letter over `content`: the paper is eaten from the bottom up, with a
-/// charred, glowing edge and sparks flying off it. With no burn in progress it changes
-/// nothing — and keeps the same view structure, so scroll positions and focus survive
-/// the moment the fire starts.
-struct BurningLetter: ViewModifier {
-    let field: BurnField?
-    let progress: Double?
-
-    func body(content: Content) -> some View {
-        let frame = field.flatMap { field in progress.flatMap { field.frame(at: $0) } }
-        content
-            .overlay {
-                if let frame {
-                    Image(decorative: frame.scorch, scale: 1)
-                        .resizable()
-                        .interpolation(.high)
-                        .blur(radius: 1.6)
-                        .mask(DeckledSheet())
-                }
-            }
-            .mask {
-                if let frame {
-                    Image(decorative: frame.mask, scale: 1).resizable().interpolation(.high).blur(radius: 1.2)
-                } else {
-                    Rectangle()
-                }
-            }
-            .overlay {
-                if let frame {
-                    Image(decorative: frame.glow, scale: 1)
-                        .resizable()
-                        .interpolation(.high)
-                        .blur(radius: 7)
-                        .blendMode(.plusLighter)
-                }
-            }
-            .overlay {
-                if let field, let progress {
-                    Sparks(field: field, progress: progress)
-                }
-            }
-            .allowsHitTesting(frame == nil)
-    }
-}
-
-private struct Sparks: View {
-    let field: BurnField
-    let progress: Double
-    /// How long a spark lives, in burn progress.
-    private let life = 0.22
-
-    var body: some View {
-        Canvas { context, size in
-            let scaleX = size.width / max(field.size.width, 1)
-            let scaleY = size.height / max(field.size.height, 1)
-            for ember in field.embers where progress > ember.lit && progress < ember.lit + life {
-                let age = (progress - ember.lit) / life
-                let x = ember.origin.x * scaleX + ember.drift * CGFloat(age) + sin(ember.phase + age * 9) * 3
-                let y = ember.origin.y * scaleY - ember.rise * CGFloat(age)
-                let radius = ember.radius * CGFloat(1 - age * 0.5)
-                let warmth = 1 - age
-                context.fill(
-                    Path(ellipseIn: CGRect(x: x - radius * 2, y: y - radius * 2, width: radius * 4, height: radius * 4)),
-                    with: .radialGradient(
-                        Gradient(colors: [
-                            Color(red: 1, green: 0.85, blue: 0.5).opacity(warmth),
-                            Color(red: 1, green: 0.4, blue: 0.1).opacity(warmth * 0.6),
-                            Color(red: 0.8, green: 0.15, blue: 0).opacity(0),
-                        ]),
-                        center: CGPoint(x: x, y: y), startRadius: 0, endRadius: radius * 2
-                    )
-                )
-            }
-        }
     }
 }

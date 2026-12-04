@@ -39,7 +39,7 @@ Press **⌥H** anywhere. A letter settles at the top of the screen, already seal
 - **Parchment, not a text box.** The paper has deckled edges, fibers and a fold crease. The newest exchange appears first. The sheet grows downward with the reply up to a compact height limit (or the screen bottom), then stays in place while longer replies, the queue, and open attachments scroll inside. Resizing the height manually locks it until you burn the letter. Sending a question returns to the top.
 - **A quill that writes.** Answers stream in at a hand's pace. Fresh ink glows gold before it settles to sepia, and the quill rests after the last word. While the model thinks, the quill hovers and counts the seconds.
 - **Wax seals.** The crimson seal names the model writing to you. Paste a long text or a picture, or capture a region of the screen, and it is sealed into an amber seal cut with runes instead of filling your question.
-- **Burn after reading.** Press Esc or click the flame in the bottom-right corner, and the letter catches fire at its bottom edge. Scorch, embers and sparks climb to the seal, and the conversation goes with them. Nothing is saved.
+- **Burn after reading.** Press Esc or click the flame to clear the conversation. A narrow line of fire crosses the paper from the bottom-right corner. Reopen Howler during the burn to start a fresh letter without waiting.
 
 <table>
   <tr>
@@ -52,7 +52,7 @@ Press **⌥H** anywhere. A letter settles at the top of the screen, already seal
   </tr>
 </table>
 
-Reduce Motion turns off the falling paper, the stamping, the ink shimmer and the fire. The text simply appears.
+Reduce Motion skips the fire and the small movements of the wax seal and quill. Replies appear as text arrives.
 
 ## Install
 

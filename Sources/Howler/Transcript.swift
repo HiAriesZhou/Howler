@@ -15,7 +15,6 @@ struct Transcript<LeadingContent: View>: View {
     let revealsAttachment: Bool
     @ViewBuilder let leadingContent: () -> LeadingContent
     @Environment(\.parchment) private var parchment
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var scroller = PageScroller()
     @State private var scrollOffset: CGFloat = 0
@@ -94,11 +93,7 @@ struct Transcript<LeadingContent: View>: View {
     }
 
     private func scrollToTop(_ proxy: ScrollViewProxy) {
-        DispatchQueue.main.async {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
-                proxy.scrollTo(Self.topID, anchor: .top)
-            }
-        }
+        DispatchQueue.main.async { proxy.scrollTo(Self.topID, anchor: .top) }
     }
 
     @ViewBuilder
