@@ -7,8 +7,7 @@ final class FloatingPanel: NSPanel {
     var onFrameEdit: ((CGRect, CGRect) -> Void)?
     var frameGesturesEnabled = true
     var isDraggingFrame: Bool { drag != nil }
-    var minimumFrameSize = LetterGeometry.windowSize(paperWidth: LetterGeometry.minPaperWidth,
-                                                     paperHeight: LetterGeometry.setupPaperHeight)
+    var minimumFrameSize = LetterGeometry.minimumWindowSize(configured: false)
     fileprivate let controlRegions = NSHashTable<NSView>.weakObjects()
     private var drag: FrameDrag?
 

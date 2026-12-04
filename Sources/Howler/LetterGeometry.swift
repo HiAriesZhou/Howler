@@ -27,8 +27,9 @@ struct LetterContentHeight: Equatable {
 enum LetterGeometry {
     static let margins = NSEdgeInsets(top: 24, left: 36, bottom: 48, right: 36)
     static let defaultPaperWidth: CGFloat = 640
-    static let minPaperWidth: CGFloat = 420
-    static let minPaperHeight: CGFloat = 250
+    // 保留输入框和两侧控件的空间，同时让正文在窄窗口里可读。
+    static let minPaperWidth: CGFloat = 520
+    static let minPaperHeight: CGFloat = 300
     static let setupPaperHeight: CGFloat = 230
     static let sizeTolerance: CGFloat = 0.5
     private static let a4Ratio: CGFloat = 1.414
@@ -38,6 +39,10 @@ enum LetterGeometry {
     static func windowSize(paperWidth: CGFloat = defaultPaperWidth, paperHeight: CGFloat) -> CGSize {
         CGSize(width: paperWidth + margins.left + margins.right,
                height: paperHeight + margins.top + margins.bottom)
+    }
+
+    static func minimumWindowSize(content: LetterContentHeight = .init(), configured: Bool) -> CGSize {
+        windowSize(paperWidth: minPaperWidth, paperHeight: content.minimumPaperHeight(configured: configured))
     }
 
     static func paper(in bounds: CGRect) -> CGRect {
@@ -93,12 +98,14 @@ enum LetterGeometry {
 
     static func sized(_ frame: CGRect, in visible: CGRect, content: LetterContentHeight,
                       configured: Bool, manualHeight: CGFloat?) -> CGRect {
-        let minimum = windowSize(paperHeight: content.minimumPaperHeight(configured: configured)).height
-        let automatic = configured ? windowSize(paperHeight: min(content.desired, paper(in: frame).width * a4Ratio)).height : minimum
+        let minimum = minimumWindowSize(content: content, configured: configured)
+        let width = min(max(frame.width, minimum.width), visible.width)
+        let paperWidth = width - margins.left - margins.right
+        let automatic = configured ? windowSize(paperHeight: min(content.desired, paperWidth * a4Ratio)).height : minimum.height
         let availableBelowTop = frame.maxY - visible.minY
         let requested = manualHeight ?? min(automatic, availableBelowTop)
-        let height = min(max(minimum, requested), visible.height)
-        return fitted(CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height), in: visible)
+        let height = min(max(minimum.height, requested), visible.height)
+        return fitted(CGRect(x: frame.minX, y: frame.maxY - height, width: width, height: height), in: visible)
     }
 
     static func resized(_ frame: CGRect, edges: LetterEdges, by delta: CGPoint,

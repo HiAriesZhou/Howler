@@ -5,7 +5,7 @@ import XCTest
 final class LetterGeometryTests: XCTestCase {
     private let screen = CGRect(x: -1440, y: -120, width: 1440, height: 900)
     private let frame = CGRect(x: -1100, y: 100, width: 712, height: 400)
-    private let minimum = LetterGeometry.windowSize(paperWidth: LetterGeometry.minPaperWidth, paperHeight: 250)
+    private let minimum = LetterGeometry.minimumWindowSize(configured: true)
 
     func testPaperEdgesAndCornersResizeEvenBesideTheChat() {
         let paper = LetterGeometry.paper(in: CGRect(origin: .zero, size: frame.size))
@@ -51,12 +51,22 @@ final class LetterGeometryTests: XCTestCase {
         XCTAssertEqual(result, CGRect(x: frame.minX, y: frame.minY - 30, width: frame.width + 42, height: frame.height + 30))
     }
 
-    func testResizeStopsAtMinimumSizeAndVisibleScreenEdges() {
-        let smaller = LetterGeometry.resized(frame, edges: [.left, .bottom], by: CGPoint(x: 2000, y: 2000),
-                                             in: screen, minimum: minimum)
-        XCTAssertEqual(smaller.size, minimum)
-        XCTAssertEqual(smaller.maxX, frame.maxX)
-        XCTAssertEqual(smaller.maxY, frame.maxY)
+    func testResizingInwardFromEitherCornerStopsAtAUsablePaperSize() {
+        let fromTopRight = LetterGeometry.resized(frame, edges: [.right, .top], by: CGPoint(x: -2000, y: -2000),
+                                                  in: screen, minimum: minimum)
+        let fromBottomLeft = LetterGeometry.resized(frame, edges: [.left, .bottom], by: CGPoint(x: 2000, y: 2000),
+                                                    in: screen, minimum: minimum)
+        for resized in [fromTopRight, fromBottomLeft] {
+            let paper = LetterGeometry.paper(in: resized)
+            XCTAssertEqual(paper.width, 520)
+            XCTAssertEqual(paper.height, 300)
+        }
+        XCTAssertEqual(fromTopRight.origin, frame.origin)
+        XCTAssertEqual(fromBottomLeft.maxX, frame.maxX)
+        XCTAssertEqual(fromBottomLeft.maxY, frame.maxY)
+    }
+
+    func testResizeStopsAtVisibleScreenEdges() {
         let larger = LetterGeometry.resized(frame, edges: [.left, .bottom], by: CGPoint(x: -2000, y: -2000),
                                             in: screen, minimum: minimum)
         XCTAssertEqual(larger.origin, screen.origin)
@@ -65,7 +75,7 @@ final class LetterGeometryTests: XCTestCase {
     }
 
     func testAutomaticHeightKeepsNewWidthAndTopAndStopsAtScreenBottom() {
-        let moved = CGRect(x: -1000, y: -25, width: 580, height: 322)
+        let moved = CGRect(x: -1000, y: -75, width: 620, height: 372)
         let resized = LetterGeometry.sized(moved, in: screen, content: LetterContentHeight(desired: 1600),
                                             configured: true, manualHeight: nil)
         XCTAssertEqual(resized.minX, moved.minX)
@@ -83,6 +93,23 @@ final class LetterGeometryTests: XCTestCase {
         let restored = LetterGeometry.fitted(frame, in: small)
         XCTAssertTrue(small.contains(restored))
         XCTAssertEqual(restored, LetterGeometry.fitted(restored, in: small))
+    }
+
+    func testUndersizedLetterReturnsToTheMinimumWhenTheDisplayHasRoom() {
+        let undersized = CGRect(x: -1250, y: 200, width: 500, height: 322)
+        let result = LetterGeometry.sized(undersized, in: screen, content: LetterContentHeight(),
+                                           configured: true, manualHeight: undersized.height)
+        XCTAssertEqual(result.size, CGSize(width: 592, height: 372))
+        XCTAssertEqual(result.minX, undersized.minX)
+        XCTAssertEqual(result.maxY, undersized.maxY)
+    }
+
+    func testAReallySmallDisplayStillContainsTheLetter() {
+        let small = CGRect(x: 400, y: -900, width: 500, height: 350)
+        let initial = LetterGeometry.defaultFrame(in: small, paperHeight: 300)
+        let result = LetterGeometry.sized(initial, in: small, content: LetterContentHeight(),
+                                           configured: true, manualHeight: 400)
+        XCTAssertEqual(result, small)
     }
 
     func testAutomaticHeightPreservesTopAndWidthAfterMovingOrChangingWidth() {
