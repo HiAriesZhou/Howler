@@ -48,6 +48,14 @@ class Publisher:
     def gh(self, *args):
         return run(["gh", *args])
 
+    def list_releases(self):
+        pages = json.loads(self.gh("api", "--method", "GET", f"repos/{self.repo}/releases?per_page=100",
+                                   "--paginate", "--slurp"))
+        require(isinstance(pages, list) and all(isinstance(page, list) for page in pages), "invalid release listing")
+        releases = [release for page in pages for release in page]
+        require(all(isinstance(release, dict) for release in releases), "invalid release listing")
+        return releases
+
     def release(self, allow_missing=False):
         result = subprocess.run(["gh", "api", "--method", "GET", "--include",
                                  f"repos/{self.repo}/releases/tags/{self.tag}"], capture_output=True)
@@ -55,10 +63,18 @@ class Publisher:
         status = re.match(rb"HTTP/\S+ (\d{3})\b", header)
         require(separator and status, "release lookup failed without an HTTP response")
         code = int(status[1])
-        if code == 404 and result.returncode != 0 and allow_missing:
-            return None
-        require(code == 200 and result.returncode == 0, f"release lookup failed (HTTP {code})")
-        release = json.loads(body)
+        if code == 404 and result.returncode != 0:
+            # GitHub's tag endpoint only returns published releases; drafts appear in the release listing.
+            matches = [item for item in self.list_releases() if item.get("tag_name") == self.tag]
+            require(len(matches) <= 1, f"multiple releases exist for {self.tag}; manual cleanup required")
+            if not matches:
+                if allow_missing:
+                    return None
+                require(False, f"release lookup failed (HTTP {code})")
+            release = matches[0]
+        else:
+            require(code == 200 and result.returncode == 0, f"release lookup failed (HTTP {code})")
+            release = json.loads(body)
         require(release["tag_name"] == self.tag and type(release["draft"]) is bool
                 and release["prerelease"] is False, "unexpected release identity or state")
         return release
@@ -99,10 +115,7 @@ class Publisher:
         return int(build), enclosure
 
     def monotonic(self):
-        pages = json.loads(self.gh("api", "--method", "GET", f"repos/{self.repo}/releases?per_page=100",
-                                   "--paginate", "--slurp"))
-        require(isinstance(pages, list) and all(isinstance(page, list) for page in pages), "invalid release listing")
-        stable = [release for page in pages for release in page
+        stable = [release for release in self.list_releases()
                   if release["draft"] is False and release["prerelease"] is False]
         if not stable:
             return

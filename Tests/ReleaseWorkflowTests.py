@@ -95,7 +95,8 @@ def mock_gh():
                 sys.exit(1)
             if failure:
                 response({"message": "fixture failure"}, int(failure))
-            response(state["release"] or {"message": "Not Found"}, 200 if state["release"] else 404)
+            published = state["release"] if state["release"] and not state["release"]["draft"] else None
+            response(published or {"message": "Not Found"}, 200 if published else 404)
         elif "/releases/assets/" in endpoint:
             asset_id = int(endpoint.rsplit("/", 1)[1])
             for release in [state["release"], *state["others"]]:
@@ -108,16 +109,13 @@ def mock_gh():
                             response(data + b"corrupt" if state.get("corrupt_download") else data)
             response({"message": "Not Found"}, 404)
         elif endpoint.endswith("/releases?per_page=100"):
-            state["list_reads"] = state.get("list_reads", 0) + 1
-            if state["list_reads"] == 2 and state.get("newer_after_upload"):
-                state["others"].append(state["newer_after_upload"])
-            save()
             if state.get("list_error"):
                 response({"message": "list failed"}, state["list_error"])
             if state.get("invalid_list"):
                 print("not JSON")
                 sys.exit(0)
             releases = [state["release"]] if state["release"] else []
+            releases.extend(state.get("extra_drafts", []))
             response([releases, state["others"]])
         raise SystemExit("unexpected API request")
     if args[:2] == ["release", "view"]:
@@ -161,6 +159,9 @@ def mock_gh():
         event(kind)
         if "--latest" in args:
             state["latest"] = TAG
+        if kind in ["create", "upload"] and state.get("newer_after_upload"):
+            if state["newer_after_upload"] not in state["others"]:
+                state["others"].append(state["newer_after_upload"])
         save()
         return
     raise SystemExit("unexpected gh command")
@@ -264,6 +265,14 @@ fi''')
         uploads = [call for call in self.records("calls") if call[:2] == ["release", "upload"]]
         self.assertEqual(len(uploads), 1)
         self.assertIn("--clobber", uploads[0])
+
+    def test_duplicate_draft_releases_are_rejected(self):
+        self.state["release"] = metadata(self.root, TAG, draft=True)
+        self.state["extra_drafts"] = [metadata(self.root, TAG, draft=True, build=98)]
+        result = self.run_publish()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("multiple releases exist", result.stderr)
+        self.assertEqual(self.records("mutations"), [])
 
     def test_public_retry_verifies_originals_without_mutation_or_signing(self):
         self.state["release"] = metadata(self.root, TAG)

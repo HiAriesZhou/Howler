@@ -62,10 +62,12 @@ A failed draft can be retried and its assets replaced. A published release is
 read-only on retry: CI downloads and verifies its original ZIP, DMG and appcast,
 without regenerating signatures, comparing against newly built archives, updating
 notes or changing latest. Missing or invalid published assets require maintainer
-investigation; automation does not repair them. Only an HTTP 404 from the release
-tag lookup permits creation. Authentication, transport, rate-limit, malformed
-responses and other HTTP failures stop publication. A failure after promotion may
-have published successfully; inspect the remote state or rerun verification.
+investigation; automation does not repair them. Only an HTTP 404 from the
+release tag lookup with no matching draft in the release listing permits
+creation. Duplicate drafts for the same tag stop publication for manual
+cleanup. Authentication, transport, rate-limit, malformed responses and other
+HTTP failures stop publication. A failure after promotion may have published
+successfully; inspect the remote state or rerun verification.
 
 Homebrew delivery keeps its own concurrency group and manual retry entry point.
 Its failure does not undo or republish the app release.
