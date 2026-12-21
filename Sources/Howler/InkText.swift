@@ -23,15 +23,17 @@ struct InkMarkdown: View {
 
     var body: some View {
         let source = writing == nil ? markdown : Self.hidingPartialFence(markdown)
-        let blocks = Self.paragraphs(MarkdownBlocks.parse(source))
-        VStack(alignment: .leading, spacing: 10) {
+        let blocks = MarkdownBlocks.parse(source).filter { block in
+            guard case .prose(let text) = block else { return true }
+            return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        VStack(alignment: .leading, spacing: Self.blockSpacing) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                 let isLiveBlock = writing != nil && index == blocks.count - 1
                 let isWritingBlock = !(reduceMotion ?? systemReduceMotion) && isLiveBlock
                 switch block {
                 case .prose(let text):
-                    InkProse(text: isLiveBlock ? Self.closingOpenMarks(text) : text,
-                             writing: isWritingBlock ? writing : nil)
+                    prose(text, isLive: isLiveBlock, showsQuill: isWritingBlock)
                 case .code(let language, let code):
                     CodeBlockView(language: language, code: code)
                         .overlay(alignment: .bottomLeading) {
@@ -46,6 +48,24 @@ struct InkMarkdown: View {
     }
 
     static let fontSize: CGFloat = 15.5
+    private static let blockSpacing: CGFloat = 10
+
+    private func prose(_ text: String, isLive: Bool, showsQuill: Bool) -> some View {
+        var paragraphs = text.components(separatedBy: "\n\n")
+            .map { $0.trimmingCharacters(in: .newlines) }
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let liveParagraph = isLive ? paragraphs.popLast().map(Self.closingOpenMarks) : nil
+        if !showsQuill, let liveParagraph { paragraphs.append(liveParagraph) }
+
+        return VStack(alignment: .leading, spacing: Self.blockSpacing) {
+            if !paragraphs.isEmpty {
+                InkProse(text: InkAttributed.joiningParagraphs(paragraphs), writing: nil)
+            }
+            if showsQuill, let liveParagraph {
+                InkProse(text: InkAttributed.make(liveParagraph), writing: writing)
+            }
+        }
+    }
 
     /// Mid-stream, a fence arrives one backtick at a time; don't show "`" or "``" as text
     /// while the quill is still writing it.
@@ -67,28 +87,16 @@ struct InkMarkdown: View {
         if !ticks.isMultiple(of: 2) { result += "`" }
         return result
     }
-
-    /// Blank lines become paragraph spacing rather than an empty line of text.
-    static func paragraphs(_ blocks: [MarkdownBlock]) -> [MarkdownBlock] {
-        blocks.flatMap { block -> [MarkdownBlock] in
-            guard case .prose(let text) = block else { return [block] }
-            return text
-                .components(separatedBy: "\n\n")
-                .map { $0.trimmingCharacters(in: .newlines) }
-                .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-                .map(MarkdownBlock.prose)
-        }
-    }
 }
 
 private struct InkProse: View {
-    let text: String
+    let text: AttributedString
     let writing: WritingState?
 
     @Environment(\.parchment) private var parchment
 
     var body: some View {
-        let base = Text(InkAttributed.make(text))
+        let base = Text(text)
             .font(Lettering.prose(InkMarkdown.fontSize))
             .foregroundStyle(parchment.ink)
             .lineSpacing(4)
@@ -167,6 +175,20 @@ enum InkAttributed {
 
     static func clear() {
         cache.removeAll()
+    }
+
+    static func joiningParagraphs(_ paragraphs: [String]) -> AttributedString {
+        guard let first = paragraphs.first else { return AttributedString() }
+        var result = make(first)
+        // 保留复制时的空行。空行用小字号，以免叠加行距后把段落隔得太远。
+        var gap = AttributedString("\n")
+        gap.font = .system(size: 2)
+        for paragraph in paragraphs.dropFirst() {
+            result += AttributedString("\n")
+            result += gap
+            result += make(paragraph)
+        }
+        return result
     }
 
     static func make(_ text: String) -> AttributedString {
