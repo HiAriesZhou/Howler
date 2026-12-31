@@ -32,6 +32,9 @@ public struct HotKeyCombo: Equatable, Codable, Sendable {
     /// Capture a region and immediately ask for its introduction.
     public static let screenshot = HotKeyCombo(keyCode: 4, modifiers: [.option, .shift], keyLabel: "H")
 
+    /// Read the selection, or open the letter ready to translate. T is key code 17.
+    public static let translate = HotKeyCombo(keyCode: 17, modifiers: .option, keyLabel: "T")
+
     public func matches(_ other: HotKeyCombo) -> Bool {
         keyCode == other.keyCode && modifiers == other.modifiers
     }

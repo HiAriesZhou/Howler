@@ -15,13 +15,20 @@ public struct ConversationTask: Equatable, Identifiable, Sendable {
     public let imageID: UUID?
     public let language: String
     public let systemPrompt: String?
+    /// Set for a translation or lookup turn. Nil keeps the ordinary question instructions.
+    public let translation: TranslationKind?
+    public let translationTarget: String?
+    /// A later turn may ask about the result instead of sending new text.
+    public let allowsFollowUp: Bool
     public internal(set) var answer = ""
     public internal(set) var state: State = .queued
     public internal(set) var issue: String?
 
     public init(id: UUID = UUID(), kind: Kind = .question, question: String,
                 attachment: ContextAttachment? = nil, imageID: UUID? = nil,
-                language: String = "en", systemPrompt: String? = nil) {
+                language: String = "en", systemPrompt: String? = nil,
+                translation: TranslationKind? = nil, translationTarget: String? = nil,
+                allowsFollowUp: Bool = false) {
         self.id = id
         replyID = UUID()
         self.kind = kind
@@ -30,6 +37,9 @@ public struct ConversationTask: Equatable, Identifiable, Sendable {
         self.imageID = imageID
         self.language = language
         self.systemPrompt = systemPrompt
+        self.translation = translation
+        self.translationTarget = translationTarget
+        self.allowsFollowUp = allowsFollowUp
     }
 }
 
