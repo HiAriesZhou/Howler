@@ -8,6 +8,7 @@ import SwiftUI
 ///
 /// Variants: `HOWLER_DEMO=setup` (no model yet), `empty` (configured blank letter), `long` (overflows the letter),
 /// `multi` (a follow-up question), `reread` (`long` with a long follow-up, for scrolling down while it is written), `queue` (screenshot with two waiting questions), `image` (a captured screen region),
+/// `lookup` (a finished word with one American IPA), `translate` (a long passage under the amber seal, with its translation),
 /// `settings` (the Settings window with a synthetic setup; `HOWLER_DEMO_PROVIDER=anthropic` shows a demo one,
 /// `HOWLER_DEMO_TAB=general|prompt|shortcut` opens that tab, `cycle` switches tabs every 1.5 s; without a
 /// model Settings always opens on General; `HOWLER_DEMO_UPDATE=1` shows the update row, `=0.1.9` a
@@ -76,6 +77,10 @@ extension PanelController {
             scheduleLetterSnapshot()
             return
         }
+        if variant == "lookup" || variant == "translate" {
+            runLanguageDemo(lookup: variant == "lookup")
+            return
+        }
         if variant == "queue" {
             settings.setReplyLanguage("zh-Hans")
             var turn = 0
@@ -127,6 +132,35 @@ extension PanelController {
         }
     }
 
+    private func runLanguageDemo(lookup: Bool) {
+        settings.setReplyLanguage("zh-Hans")
+        settings.setTranslationTarget("en")
+        viewModel.purpose = .translate
+        let answer = lookup
+            ? "ephemeral /ɪˈfem.ər.əl/\n短暂的；转瞬即逝的"
+            : "读完就把这封信烧掉。"
+        viewModel.demoStream = { Self.immediateStream(answer) }
+        show()
+        let passage = """
+        Burn the letter after reading.
+        Keep the question on the paper.
+        Write the answer in ink.
+        """
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self else { return }
+            if lookup {
+                self.viewModel.input = "ephemeral"
+                self.viewModel.send()
+            } else if let sealed = ContextAttachment(source: .pasted, text: passage) {
+                self.viewModel.attach(sealed)
+                self.viewModel.send()
+                // Sending clears the draft seal. Put the same passage back so a snapshot can show it with the translation.
+                self.viewModel.attach(sealed)
+            }
+        }
+        scheduleLetterSnapshot()
+    }
+
     private func runDismissDemo(reopens: Bool) {
         viewModel.demoStream = { Self.demoStream(repeats: 1) }
         show()
@@ -173,6 +207,13 @@ extension PanelController {
                 }
             }
             NSApp.terminate(nil)
+        }
+    }
+
+    private static func immediateStream(_ text: String) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { continuation in
+            continuation.yield(text)
+            continuation.finish()
         }
     }
 

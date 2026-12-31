@@ -35,6 +35,8 @@ final class ChatViewModel: ObservableObject {
     @Published private(set) var writingID: UUID?
     @Published private(set) var copiedID: UUID?
     @Published private(set) var candlelit = false
+    /// Asking, or translation and lookup. Concealing the letter keeps this; Esc returns to asking.
+    @Published var purpose: LetterPurpose = .ask
 
     let settings: AppSettings
     let quill = QuillPacer()
@@ -122,8 +124,13 @@ final class ChatViewModel: ObservableObject {
         errorText = nil
         attachment = nil
         copiedID = nil
+        purpose = .ask
         isAbsorbingPaste = false
         InkAttributed.clear()
+    }
+
+    func togglePurpose() {
+        purpose = purpose == .ask ? .translate : .ask
     }
 
     func pasteFromClipboard() {
@@ -209,19 +216,46 @@ final class ChatViewModel: ObservableObject {
     // MARK: Submitted tasks
 
     static let attachmentOnlyQuestion = "Explain this."
+    static let translationAttachmentQuestion = "Translate this."
 
     func send() {
         var text = ComposerInput.submissionText(from: input)
-        if text.isEmpty, previewAttachment != nil { text = Self.attachmentOnlyQuestion }
+        if text.isEmpty, previewAttachment != nil {
+            text = purpose == .translate ? Self.translationAttachmentQuestion : Self.attachmentOnlyQuestion
+        }
         guard !text.isEmpty else { return }
         let target = draftImageID
-        queue.enqueue(ConversationTask(question: text, attachment: attachment, imageID: target,
-                                        language: settings.resolvedReplyLanguage, systemPrompt: settings.systemPrompt))
+        let source = attachment?.text ?? text
+        let translation: TranslationKind? = purpose == .translate ? TranslationRouting.kind(for: source) : nil
+        let priorExchange = queue.tasks.contains { $0.state == .completed || $0.state == .skipped }
+        queue.enqueue(ConversationTask(
+            question: text, attachment: attachment, imageID: target,
+            language: settings.resolvedReplyLanguage, systemPrompt: settings.systemPrompt,
+            translation: translation,
+            translationTarget: translation == nil ? nil : settings.translationTarget,
+            allowsFollowUp: translation != nil && priorExchange
+        ))
         input = ""
         attachment = nil
         draftImageID = latestImageID
         errorText = nil
         pump()
+    }
+
+    /// Puts selected text on the letter and sends it as a translation or lookup.
+    func submitTranslation(_ raw: String) {
+        purpose = .translate
+        let text = PastedText.normalizedLineEndings(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if PastedText.belongsInAttachment(text), let sealed = ContextAttachment(source: .pasted, text: text) {
+            attach(sealed)
+            send()
+            return
+        }
+        isAbsorbingPaste = true
+        input = text
+        isAbsorbingPaste = false
+        send()
     }
 
     func withdraw(_ id: UUID) {
@@ -318,9 +352,18 @@ final class ChatViewModel: ObservableObject {
             }
         }
         var question = displayQuestion(current)
+        if question.isEmpty { question = current.question }
         if let context = current.attachment, context.text != nil { question = context.prompt(for: question) }
         var instructions = ReplyLanguage.instruction(current.language)
         if current.kind == .screenshotIntroduction { instructions += "\n" + ReplyLanguage.screenshotIntroduction }
+        if let kind = current.translation {
+            instructions += "\n" + TranslationPrompt.instructions(
+                kind: kind,
+                native: current.language,
+                target: current.translationTarget ?? TranslationTarget.fallback,
+                allowsFollowUp: current.allowsFollowUp
+            )
+        }
         let picture = image(current.imageID)?.attachment
         history.append(ChatMessage(id: current.id, role: .user, content: question,
                                    attachment: picture, taskInstructions: instructions))
@@ -328,6 +371,7 @@ final class ChatViewModel: ObservableObject {
     }
 
     func displayQuestion(_ task: ConversationTask) -> String {
+        if task.question == Self.translationAttachmentQuestion, task.attachment?.text != nil { return "" }
         guard let image = image(task.imageID) else { return task.question }
         return "Screenshot \(image.number) · \(task.question)"
     }
@@ -341,8 +385,20 @@ final class ChatViewModel: ObservableObject {
         return settings.client.stream(service: service, apiKey: key, messages: history, options: options)
     }
 
+    func lookupDisplay(_ message: ChatMessage) -> TranslationAnswer.Lookup? {
+        guard let task = queue.tasks.first(where: { $0.replyID == message.id }),
+              task.translation == .lookup else { return nil }
+        return TranslationAnswer.lookup(in: message.content)
+    }
+
+    func cleanCopy(of message: ChatMessage) -> String {
+        guard let task = queue.tasks.first(where: { $0.replyID == message.id }),
+              let kind = task.translation else { return message.content }
+        return TranslationAnswer.cleanCopy(message.content, kind: kind)
+    }
+
     func copy(_ message: ChatMessage) {
-        copyText(message.content)
+        copyText(cleanCopy(of: message))
         copiedID = message.id
         let session = conversationID
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in

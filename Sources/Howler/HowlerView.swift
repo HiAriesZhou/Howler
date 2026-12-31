@@ -96,7 +96,7 @@ struct HowlerView: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
                 }
             } else {
-                EmptyPage(hasAttachment: viewModel.attachment != nil)
+                EmptyPage(hasAttachment: viewModel.attachment != nil, purpose: viewModel.purpose)
             }
         }
     }
@@ -105,11 +105,18 @@ struct HowlerView: View {
 
     private func header(_ parchment: Parchment) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            Button(action: showProviderMenu) {
-                ProviderStamp(glyph: settings.service?.glyph)
+            Button(action: viewModel.togglePurpose) {
+                ProviderStamp(
+                    glyph: settings.service?.glyph,
+                    wax: viewModel.purpose == .translate ? .teal : .crimson
+                )
             }
             .buttonStyle(.plain)
             .help(stampHelp)
+            .accessibilityLabel(viewModel.purpose == .translate ? "Translation" : "Question")
+            .contextMenu {
+                Button("Model…", action: showProviderMenu)
+            }
             .keepsLetterMouseEvents()
 
             VStack(alignment: .leading, spacing: 3) {
@@ -167,8 +174,13 @@ struct HowlerView: View {
     }
 
     private var placeholder: String {
-        viewModel.queue.active != nil ? "Ask a follow-up while the quill writes…"
-            : (viewModel.previewAttachment == nil ? "Write upon the parchment…" : "Ask about it, or just press ↩…")
+        if viewModel.queue.active != nil {
+            return viewModel.purpose == .translate
+                ? "Ask about this while the quill writes…"
+                : "Ask a follow-up while the quill writes…"
+        }
+        if viewModel.previewAttachment != nil { return "Ask about it, or just press ↩…" }
+        return viewModel.purpose == .translate ? "A word, or text to translate…" : "Write upon the parchment…"
     }
 
     @ViewBuilder
@@ -232,8 +244,9 @@ struct HowlerView: View {
     }
 
     private var stampHelp: String {
-        guard let service = settings.service else { return "No model set up" }
-        return "\(service.model) · \(service.host)"
+        let mode = viewModel.purpose == .translate ? "Translation. Click to ask." : "Question. Click to translate."
+        guard let service = settings.service else { return mode }
+        return "\(mode) \(service.model)."
     }
 
     // MARK: Footer
@@ -318,12 +331,13 @@ private struct ContextCard: View {
 /// The blank parchment, before the first question.
 private struct EmptyPage: View {
     let hasAttachment: Bool
+    let purpose: LetterPurpose
     @Environment(\.parchment) private var parchment
 
     var body: some View {
         VStack(spacing: 10) {
             Spacer(minLength: 0)
-            Text(hasAttachment ? "Your context is sealed in — ask about it." : "Write a question, and the quill will answer.")
+            Text(headline)
                 .font(Lettering.script(23))
                 .foregroundStyle(parchment.fadedInk.opacity(0.8))
                 .contentTransition(.opacity)
@@ -335,6 +349,13 @@ private struct EmptyPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.bottom, 24)
         .animation(.easeInOut(duration: 0.3), value: hasAttachment)
+        .animation(.easeInOut(duration: 0.3), value: purpose)
+    }
+
+    private var headline: String {
+        if hasAttachment { return "Your context is sealed in — ask about it." }
+        if purpose == .translate { return "Look up a word, or write something to translate." }
+        return "Write a question, and the quill will answer."
     }
 }
 

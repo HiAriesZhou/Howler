@@ -70,7 +70,7 @@ struct GeneralPane: View {
             }
             SettingsSection(nil) {
                 VStack(alignment: .leading, spacing: 12) {
-                    SettingsRow("Reply language", detail: "Used for explanations, regardless of the screenshot language.") {
+                    SettingsRow("Reply language", detail: "Used for explanations, and as the native language for translation.") {
                         Picker("Reply language", selection: Binding(get: { settings.replyLanguage },
                                                                      set: { settings.setReplyLanguage($0) })) {
                             Text("Follow System").tag("system")
@@ -86,6 +86,8 @@ struct GeneralPane: View {
                         .labelsHidden()
                         .fixedSize()
                     }
+                    Divider()
+                    TranslationTargetRow(settings: settings)
                     Divider()
                     SettingsRow("Launch at login", detail: nil) {
                         Toggle("Launch at login", isOn: Binding(
@@ -143,6 +145,47 @@ struct GeneralPane: View {
     }
 }
 
+/// One foreign language. Common names fill the field; any other name is kept as typed.
+private struct TranslationTargetRow: View {
+    @ObservedObject var settings: AppSettings
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        SettingsRow("Translate into", detail: "Your reply language is translated into this. Other text is translated into your reply language.") {
+            HStack(spacing: 6) {
+                TextField("English", text: $draft)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 132)
+                    .focused($focused)
+                    .onSubmit(commit)
+                Menu {
+                    ForEach(TranslationTarget.choices, id: \.code) { choice in
+                        Button(choice.label) { settings.setTranslationTarget(choice.code) }
+                    }
+                } label: {
+                    Image(systemName: "chevron.down")
+                }
+                .menuStyle(.borderlessButton)
+                .frame(width: 28)
+                .accessibilityLabel("Common translation languages")
+            }
+        }
+        .onAppear { draft = TranslationTarget.label(settings.translationTarget) }
+        .onChange(of: settings.translationTarget) { _, value in
+            draft = TranslationTarget.label(value)
+        }
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused { commit() }
+        }
+    }
+
+    private func commit() {
+        settings.setTranslationTarget(draft)
+        draft = TranslationTarget.label(settings.translationTarget)
+    }
+}
+
 /// What the model is told before the conversation; the editor takes the page's spare height.
 struct PromptPane: View {
     @ObservedObject var settings: AppSettings
@@ -193,6 +236,16 @@ struct ShortcutPane: View {
                     }
                     if let combo = settings.screenshotHotKey, !settings.screenshotHotKeyRegistered {
                         Text("\(combo.display) is unavailable. Choose another capture shortcut.")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Divider()
+                    SettingsRow("Translate / Look Up", detail: "Read the selection, or open the letter to translate.") {
+                        HotKeyRecorder(settings: settings, action: .translate)
+                    }
+                    if let combo = settings.translateHotKey, !settings.translateHotKeyRegistered {
+                        Text("\(combo.display) is unavailable. Choose another translation shortcut.")
                             .font(.caption)
                             .foregroundStyle(.red)
                             .fixedSize(horizontal: false, vertical: true)

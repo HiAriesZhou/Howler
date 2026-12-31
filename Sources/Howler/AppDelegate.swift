@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: HotKey?
     private var settingsHotKey: HotKey?
     private var screenshotHotKey: HotKey?
+    private var translateHotKey: HotKey?
     private var captureLinks = CaptureLinkGate()
     private var cancellables: Set<AnyCancellable> = []
 
@@ -39,12 +40,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Re-register whenever the shortcut changes; stand aside while Settings records one.
         settings.$hotKey.removeDuplicates()
             .combineLatest(settings.$settingsHotKey.removeDuplicates(),
-                           settings.$screenshotHotKey.removeDuplicates())
+                           settings.$screenshotHotKey.removeDuplicates(),
+                           settings.$translateHotKey.removeDuplicates())
             .combineLatest(settings.$isRecordingHotKey.removeDuplicates())
             .sink { [weak self] combos, recording in
                 MainActor.assumeIsolated {
                     self?.registerHotKey(combos.0, settingsCombo: combos.1, capture: combos.2,
-                                         suspended: recording)
+                                         translate: combos.3, suspended: recording)
                 }
             }
             .store(in: &cancellables)
@@ -101,10 +103,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func registerHotKey(_ combo: HotKeyCombo?, settingsCombo: HotKeyCombo?,
-                                capture: HotKeyCombo?, suspended: Bool) {
+                                capture: HotKeyCombo?, translate: HotKeyCombo?, suspended: Bool) {
         hotKey = nil // unregister first: re-registering our own combo would fail
         settingsHotKey = nil
         screenshotHotKey = nil
+        translateHotKey = nil
         guard !suspended else { return }
         if let combo {
             hotKey = HotKey(keyCode: combo.keyCode, modifiers: combo.modifiers.rawValue) { [weak self] in
@@ -116,14 +119,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 MainActor.assumeIsolated { self?.openSettings() }
             }
         }
-        if let capture, ![combo, settingsCombo].compactMap({ $0 }).contains(where: { capture.matches($0) }) {
+        let taken = [combo, settingsCombo].compactMap { $0 }
+        if let capture, !taken.contains(where: { capture.matches($0) }) {
             screenshotHotKey = HotKey(keyCode: capture.keyCode, modifiers: capture.modifiers.rawValue) { [weak self] in
                 MainActor.assumeIsolated { self?.panelController?.viewModel.captureScreen() }
+            }
+        }
+        let reserved = taken + [capture].compactMap { $0 }
+        if let translate, !reserved.contains(where: { translate.matches($0) }) {
+            translateHotKey = HotKey(keyCode: translate.keyCode, modifiers: translate.modifiers.rawValue) { [weak self] in
+                MainActor.assumeIsolated { self?.panelController?.beginTranslationShortcut() }
             }
         }
         settings.screenshotHotKeyRegistered = screenshotHotKey != nil
         settings.settingsHotKeyRegistered = settingsHotKey != nil
         settings.hotKeyRegistered = hotKey != nil
+        settings.translateHotKeyRegistered = translateHotKey != nil
         updateMenu(for: combo)
     }
 
