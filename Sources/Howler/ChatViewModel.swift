@@ -211,7 +211,7 @@ final class ChatViewModel: ObservableObject {
     static let attachmentOnlyQuestion = "Explain this."
 
     func send() {
-        var text = ComposerReturnKey.submissionText(from: input)
+        var text = ComposerInput.submissionText(from: input)
         if text.isEmpty, previewAttachment != nil { text = Self.attachmentOnlyQuestion }
         guard !text.isEmpty else { return }
         let target = draftImageID

@@ -232,7 +232,7 @@ final class PanelController {
                 let consumed: Bool = MainActor.assumeIsolated {
                     switch event.keyCode {
                     case 53: return self?.handleEscape(event) ?? false // kVK_Escape
-                    case ComposerReturnKey.returnKeyCode, ComposerReturnKey.keypadEnterKeyCode:
+                    case ComposerInput.returnKeyCode, ComposerInput.keypadEnterKeyCode:
                         return self?.handleInlineNewline(event) ?? false
                     case 9: return self?.handlePasteImage(event) ?? false // kVK_ANSI_V
                     case 8: return self?.handleCopyAnswer(event) ?? false // kVK_ANSI_C
@@ -276,7 +276,7 @@ final class PanelController {
     ) -> Bool {
         guard let editor, editor.isEditable, editor.isFieldEditor else { return false }
         let composing = hasMarkedText || editor.hasMarkedText()
-        guard ComposerReturnKey.insertsNewline(
+        guard ComposerInput.insertsNewline(
             keyCode: keyCode,
             modifiers: composerModifiers(modifierFlags),
             isComposing: composing
@@ -285,9 +285,9 @@ final class PanelController {
         return true
     }
 
-    static func composerModifiers(_ flags: NSEvent.ModifierFlags) -> ComposerReturnKey.Modifiers {
+    static func composerModifiers(_ flags: NSEvent.ModifierFlags) -> ComposerInput.Modifiers {
         let relevant = flags.intersection(.deviceIndependentFlagsMask)
-        var result: ComposerReturnKey.Modifiers = []
+        var result: ComposerInput.Modifiers = []
         if relevant.contains(.shift) { result.insert(.shift) }
         if relevant.contains(.option) { result.insert(.option) }
         if relevant.contains(.control) { result.insert(.control) }
