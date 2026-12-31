@@ -32,10 +32,10 @@ final class LetterModeTests: XCTestCase {
         let task = model.queue.tasks[0]
         XCTAssertEqual(task.translation, .lookup)
         XCTAssertEqual(task.translationTarget, "fr")
-        XCTAssertFalse(task.allowsFollowUp)
         let instructions = model.requestHistory(for: task).last?.taskInstructions ?? ""
         XCTAssertTrue(instructions.contains("single American English IPA"))
         XCTAssertTrue(instructions.contains("zh-Hans"))
+        XCTAssertFalse(instructions.contains("regardless"))
 
         model.purpose = .ask
         model.input = "What does the stress mark mean?"
@@ -55,6 +55,34 @@ final class LetterModeTests: XCTestCase {
         XCTAssertEqual(task.translation, .translate)
         XCTAssertEqual(task.attachment?.text, passage)
         XCTAssertNil(model.attachment)
+    }
+
+    func testQueuedFollowUpUsesCompletedContextAndDoesNotForceTheNativeLanguage() async throws {
+        let model = model()
+        model.panelDidOpen(reduceMotion: true, candlelit: false)
+        model.settings.setReplyLanguage("zh-Hans")
+        model.settings.setTranslationTarget("en")
+        var streams: [AsyncThrowingStream<String, Error>.Continuation] = []
+        var requests: [[ChatMessage]] = []
+        model.streamFactory = { messages, _ in
+            requests.append(messages)
+            return AsyncThrowingStream { streams.append($0) }
+        }
+        model.purpose = .translate
+        model.input = "明天见"
+        model.send()
+        model.input = "更口语一点"
+        model.send()
+        streams[0].yield("See you tomorrow.")
+        streams[0].finish()
+        for _ in 0..<1000 where requests.count < 2 {
+            await Task.yield()
+        }
+        let instructions = try XCTUnwrap(requests[1].last?.taskInstructions)
+        XCTAssertTrue(instructions.contains("asking about the previous result"))
+        XCTAssertTrue(instructions.contains("foreign target language is en"))
+        XCTAssertFalse(instructions.contains("regardless"))
+        XCTAssertEqual(requests[1].filter { $0.role == .assistant }.map(\.content), ["See you tomorrow."])
     }
 
     func testFollowUpKeepsTheTranslationContext() async throws {
@@ -77,7 +105,6 @@ final class LetterModeTests: XCTestCase {
         model.send()
         let followUp = try XCTUnwrap(model.queue.tasks.last)
         XCTAssertEqual(followUp.translation, .translate)
-        XCTAssertTrue(followUp.allowsFollowUp)
         let instructions = model.requestHistory(for: followUp).last?.taskInstructions ?? ""
         XCTAssertTrue(instructions.contains("asking about the previous result"))
         XCTAssertEqual(model.requestHistory(for: followUp).filter { $0.role == .assistant }.map(\.content), ["短暂的"])
