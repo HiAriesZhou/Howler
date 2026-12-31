@@ -15,7 +15,6 @@
 
 <p align="center">
   <a href="https://github.com/HiAriesZhou/Howler/releases"><img src="https://img.shields.io/github/v/release/HiAriesZhou/Howler?include_prereleases&style=flat-square&color=a0211b&label=release" alt="Latest release"></a>
-  <a href="https://github.com/HiAriesZhou/Howler/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/HiAriesZhou/Howler/build.yml?branch=main&style=flat-square&label=build" alt="Build status"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-3b2f25?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-5.10-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 5.10">
   <img src="https://img.shields.io/badge/dependencies-Sparkle-b5801f?style=flat-square" alt="One dependency: Sparkle">
@@ -164,13 +163,14 @@ Concealing the letter, clicking outside or opening Settings keeps the conversati
 Requires Xcode 15.3+ (Swift 5.10+) and macOS 14+. The one third-party dependency is [Sparkle](https://github.com/sparkle-project/Sparkle) (pinned in `Package.swift`), which installs updates.
 
 ```bash
-make test   # fast core tests; no app, UI tests or Sparkle dependency
+make check    # unified local verification (all Swift suites, release fixtures, script syntax)
+make test     # fast core tests; no app, UI tests or Sparkle dependency
 make test-app # native behavior/interaction tests (macOS)
-make test-all # complete suite, including release-tool fixtures
-make app    # universal build → build/Howler.zip, app staged in build/stage.noindex (ad-hoc, or SIGN_IDENTITY)
-make dmg    # the same app in build/Howler.dmg, beside an Applications link
-make run    # build and open
-make icon   # re-render Resources/AppIcon.icns from Sources/Howler/AppIconArt.swift
+make test-all # complete Swift suite, including release-tool fixtures
+make app      # universal build → build/Howler.zip, app staged in build/stage.noindex (ad-hoc, or SIGN_IDENTITY)
+make dmg      # the same app in build/Howler.dmg, beside an Applications link
+make run      # build and open
+make icon     # re-render Resources/AppIcon.icns from Sources/Howler/AppIconArt.swift
 ```
 
 Debug builds include a demo mode that needs no key and no network:
@@ -181,7 +181,7 @@ HOWLER_DEMO=1 .build/debug/Howler          # also: long, multi, dismiss, reopen,
 HOWLER_DEMO_DARK=1 HOWLER_DEMO=1 .build/debug/Howler
 ```
 
-To rename the app or change its bundle ID, edit [`app.config`](app.config) and rebuild. To release, update `VERSION` (two-part `MAJOR.MINOR`, e.g. `1.0`, `1.1`) and increment `BUILD_NUMBER`, merge through a pull request, then push a matching annotated `v` tag. CI tests, builds, signs, notarizes and publishes the release (see [release signing](docs/release-signing.md)). Manual checks are listed in [ACCEPTANCE.md](ACCEPTANCE.md).
+To rename the app or change its bundle ID, edit [`app.config`](app.config) and rebuild. Routine verification runs locally with `make check`. To release, update `VERSION` (two-part `MAJOR.MINOR`, e.g. `1.0`, `1.1`) and increment `BUILD_NUMBER`, merge through a pull request, then push a matching annotated `v` tag. GitHub Actions (`.github/workflows/release.yml`) tests, builds, signs, notarizes, publishes the release, and opens the Homebrew tap update PR (see [release signing](docs/release-signing.md)). Manual checks are listed in [ACCEPTANCE.md](ACCEPTANCE.md).
 
 <details>
 <summary>Upgrading from Napkin or QuickAsk</summary>

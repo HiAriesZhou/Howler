@@ -238,9 +238,9 @@ For each preset: `config set preset=…`, save a key, pass `check`, open the pan
 
 ## 8. 发布 / Release
 
-- [ ] 递增 `VERSION` 和 `BUILD_NUMBER`，推送匹配的附注 tag：CI 完成签名和公证后创建正式 Release，附上 `Howler.zip`、`Howler.dmg` 与 `appcast.xml`
-- [ ] tag 构建缺少 Developer ID 证书时失败，不发布 ad-hoc 包；普通分支构建仍允许 ad-hoc 签名
-- [ ] 推送不一致的 tag：CI 的 “Publish release” 步骤失败并说明原因
+- [ ] 递增 `VERSION` 和 `BUILD_NUMBER`，推送匹配的附注 tag：发布工作流（`.github/workflows/release.yml`）完成测试、签名和公证后创建正式 Release，附上 `Howler.zip`、`Howler.dmg` 与 `appcast.xml`，并同步发起 Homebrew Tap 更新 PR
+- [ ] tag 构建缺少 Developer ID 证书时失败，不发布 ad-hoc 包；本地构建和分支手动验证构建仍允许 ad-hoc 签名
+- [ ] 推送不一致的 tag：发布工作流的 “Publish release” 步骤失败并说明原因
 
 - [ ] 旧截图开关关闭的配置升级后迁移为空快捷键；重新录入或恢复默认后重启，不会被旧开关再次停用
 
