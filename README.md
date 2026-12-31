@@ -178,7 +178,7 @@ HOWLER_DEMO=1 .build/debug/Howler          # also: long, multi, dismiss, reopen,
 HOWLER_DEMO_DARK=1 HOWLER_DEMO=1 .build/debug/Howler
 ```
 
-To rename the app or change its bundle ID, edit [`app.config`](app.config) and rebuild. To release, increment both `VERSION` (within `0.1.x`) and `BUILD_NUMBER`, merge through a pull request, then push a matching annotated `v` tag. CI tests, builds, signs, notarizes and publishes the release (see [release signing](docs/release-signing.md)). Manual checks are listed in [ACCEPTANCE.md](ACCEPTANCE.md).
+To rename the app or change its bundle ID, edit [`app.config`](app.config) and rebuild. To release, update `VERSION` (two-part `MAJOR.MINOR`, e.g. `1.0`, `1.1`) and increment `BUILD_NUMBER`, merge through a pull request, then push a matching annotated `v` tag. CI tests, builds, signs, notarizes and publishes the release (see [release signing](docs/release-signing.md)). Manual checks are listed in [ACCEPTANCE.md](ACCEPTANCE.md).
 
 <details>
 <summary>Upgrading from Napkin or QuickAsk</summary>

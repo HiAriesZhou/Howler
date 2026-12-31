@@ -178,7 +178,7 @@ HOWLER_DEMO=1 .build/debug/Howler          # 其他变体：long、multi、dismi
 HOWLER_DEMO_DARK=1 HOWLER_DEMO=1 .build/debug/Howler
 ```
 
-改应用名或 Bundle ID：修改 [`app.config`](app.config) 后重新构建。发布：递增 `VERSION`（保持在 `0.1.x`）和 `BUILD_NUMBER`，通过 pull request 合并后推送同名的附注 `v` tag，CI 会自动测试、构建、签名、公证并发布 Release（见 [release signing](docs/release-signing.md)）。手动验收清单见 [ACCEPTANCE.md](ACCEPTANCE.md)。
+改应用名或 Bundle ID：修改 [`app.config`](app.config) 后重新构建。发布：按两位 `MAJOR.MINOR` 规则更新 `VERSION`（如 `1.0`、`1.1`）并递增 `BUILD_NUMBER`，通过 pull request 合并后推送同名的附注 `v` tag，CI 会自动测试、构建、签名、公证并发布 Release（见 [release signing](docs/release-signing.md)）。手动验收清单见 [ACCEPTANCE.md](ACCEPTANCE.md)。
 
 <details>
 <summary>从 Napkin 或 QuickAsk 升级</summary>

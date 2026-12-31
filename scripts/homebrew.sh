@@ -8,12 +8,12 @@ CASK="Casks/howler.rb"
 
 fail() { echo "error: $*" >&2; exit 1; }
 api() { gh api --method "$1" "repos/$2" "${@:3}"; }
-valid_tag() { [[ "$1" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; }
+valid_tag() { [[ "$1" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?$ ]]; }
 latest_tag() { api GET "$SOURCE/releases/latest" | jq -er '.tag_name'; }
 
 verify() {
     local tag="$1" manifest="$2" scratch mounted=0 digest actual app version latest
-    valid_tag "$tag" || fail "expected a stable vX.Y.Z tag"
+    valid_tag "$tag" || fail "expected a stable vX.Y tag"
     latest="$(latest_tag)"
     [[ "$latest" == "$tag" ]] || fail "only the latest stable release can update the cask"
     scratch="$(mktemp -d "${TMPDIR:-/tmp}/howler-release.XXXXXX")"
@@ -86,7 +86,7 @@ pr() {
         # Edit only the two literal stanzas; never evaluate tap Ruby or release text.
         jq -Rse '
             split("\n") |
-            (map(select(test("^  version \"[0-9]+\\.[0-9]+\\.[0-9]+\"$"))) | length == 1) and
+            (map(select(test("^  version \"(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))?\"$"))) | length == 1) and
             (map(select(test("^  sha256 \"[0-9a-f]{64}\"$"))) | length == 1)
         ' "$scratch/base.rb" >/dev/null || fail "cask version/checksum stanzas need manual review"
         old_version="$(sed -nE 's/^  version "([0-9.]+)"$/\1/p' "$scratch/base.rb")"
@@ -96,8 +96,10 @@ pr() {
             echo "Howler $version is already in the tap."
             return
         fi
-        jq -ne --arg old "$old_version" --arg new "$version" \
-            '($new | split(".") | map(tonumber)) > ($old | split(".") | map(tonumber))' >/dev/null \
+        jq -ne --arg old "$old_version" --arg new "$version" '
+            def ver: split(".") | map(tonumber) | [.[0], .[1], (.[2] // 0)];
+            ($new | ver) > ($old | ver)
+        ' >/dev/null \
             || fail "refusing to downgrade the cask"
         contents="$(jq -Rrs --arg version "$version" --arg sha "$sha" '
             split("\n") | map(

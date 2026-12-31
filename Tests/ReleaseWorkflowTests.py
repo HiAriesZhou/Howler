@@ -1,4 +1,5 @@
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -130,7 +131,7 @@ def mock_gh():
         if "--notes-file" in args:
             release["body"] = Path(option("--notes-file")).read_text()
         if kind in ["create", "upload"]:
-            directory = root / "remote" / TAG
+            directory = root / "remote" / release["tag_name"]
             directory.mkdir(parents=True, exist_ok=True)
             for name in NAMES:
                 path = next((Path(arg) for arg in args if arg.endswith("/" + name)), None)
@@ -153,7 +154,7 @@ def mock_gh():
             release["draft"] = False
         event(kind)
         if "--latest" in args:
-            state["latest"] = TAG
+            state["latest"] = release["tag_name"]
         if kind in ["create", "upload"] and state.get("newer_after_upload"):
             if state["newer_after_upload"] not in state["others"]:
                 state["others"].append(state["newer_after_upload"])
@@ -358,10 +359,37 @@ fi''')
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_stable_versions_compare_numerically(self):
-        self.state["others"] = [metadata(self.root, "v0.1.9", build=9)]
-        result = self.run_publish()
+        previous_bytecode = sys.dont_write_bytecode
+        sys.dont_write_bytecode = True
+        try:
+            spec = importlib.util.spec_from_file_location("howler_release_fixture", self.root / "scripts/release.py")
+            release_script = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(release_script)
+        finally:
+            sys.dont_write_bytecode = previous_bytecode
+        ordered = ["v0.1.9", "v0.1.19", "v1.0", "v1.1", "v1.2", "v1.10", "v2.0"]
+        parsed = [release_script.version(tag) for tag in ordered]
+        self.assertEqual(parsed, sorted(parsed))
+        self.assertEqual(len(set(parsed)), len(ordered))
+        self.assertEqual(release_script.version("v1.0"), release_script.version("v1.0.0"))
+        for invalid in ["v01.0", "v1.00", "v1", "1.0", "v1.0-beta"]:
+            with self.assertRaises(ValueError):
+                release_script.version(invalid)
+        (self.root / "app.config").write_text('''APP_NAME="Howler"
+BUNDLE_ID="com.example.howler"
+VERSION="1.0"
+BUILD_NUMBER="21"
+MIN_MACOS="14.0"
+SPARKLE_FEED_URL="https://example.invalid/releases/latest/download/appcast.xml"
+''')
+        (self.root / "build/Howler.zip").write_bytes(archive_bytes(bundle_info(version="1.0", build=21), payload=b"v1.0"))
+        (self.root / "build/Howler.dmg").write_bytes(json.dumps(bundle_info(version="1.0", build=21)).encode())
+        (self.root / "docs/releases/1.0.md").write_text(NOTES)
+        self.state["others"] = [metadata(self.root, "v0.1.19", build=20)]
+        result = self.run_publish(GITHUB_REF_NAME="v1.0")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(self.state["release"]["draft"])
+        self.assertEqual(self.state["latest"], "v1.0")
 
     def test_unpublished_and_prerelease_versions_do_not_block_stable(self):
         draft = metadata(self.root, "v0.1.101", draft=True, build=101)
