@@ -2,17 +2,27 @@ import Foundation
 import XCTest
 
 final class ReleaseSigningTests: XCTestCase {
+    private struct WorkflowExtractionError: LocalizedError {
+        let errorDescription: String?
+    }
+
     private func extractRunBody(
         from workflow: String,
         after startMarker: String,
         before endMarker: String
     ) throws -> String {
         let afterStart = workflow.components(separatedBy: startMarker)
-        XCTAssertEqual(afterStart.count, 2, "Expected unique marker: \(startMarker)")
+        guard afterStart.count == 2 else {
+            throw WorkflowExtractionError(errorDescription: "Expected unique marker: \(startMarker)")
+        }
         let beforeEnd = afterStart[1].components(separatedBy: endMarker)
-        XCTAssertGreaterThanOrEqual(beforeEnd.count, 2, "Expected end marker: \(endMarker)")
+        guard beforeEnd.count >= 2 else {
+            throw WorkflowExtractionError(errorDescription: "Expected end marker: \(endMarker)")
+        }
         let runSplit = beforeEnd[0].components(separatedBy: "        run: |\n")
-        XCTAssertEqual(runSplit.count, 2, "Expected unique run block for: \(startMarker)")
+        guard runSplit.count == 2 else {
+            throw WorkflowExtractionError(errorDescription: "Expected unique run block for: \(startMarker)")
+        }
         return runSplit[1]
             .components(separatedBy: "\n")
             .map { String($0.dropFirst(10)) }
