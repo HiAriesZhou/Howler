@@ -6,7 +6,7 @@ import SwiftUI
 /// bottom edge, a matte crimson seal cut with an H, and the raven quill that just wrote it.
 /// `scripts/icon.sh` renders it into `Resources/AppIcon.icns`; debug builds only.
 ///
-/// `HOWLER_DEMO=appicon HOWLER_DEMO_OUT=dir` writes `AppIcon.iconset`, the README icon
+/// `HOWLER_DEMO=appicon HOWLER_DEMO_OUT=dir` writes `AppIcon.iconset`, a 512 px preview
 /// (`icon.png`) and a preview of the menu bar mark (`menubar.png`).
 @MainActor
 enum AppIconArt {
