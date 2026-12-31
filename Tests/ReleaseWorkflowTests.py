@@ -213,7 +213,7 @@ fi''')
 
     def run_publish(self, **extra):
         (self.root / "state.json").write_text(json.dumps(self.state))
-        workflow = (self.source / ".github/workflows/build.yml").read_text()
+        workflow = (self.source / ".github/workflows/release.yml").read_text()
         step = workflow.split("      - name: Publish release\n", 1)[1]
         run = step.split("        run: |\n", 1)[1]
         lines = []
@@ -481,23 +481,83 @@ SPARKLE_FEED_URL="https://example.invalid/releases/latest/download/appcast.xml"
         self.assertEqual(self.records("mutations"), [])
         self.assertIn("hdiutil detach", (self.root / "tools").read_text())
 
-    def test_publication_lock_is_separate_from_build_and_homebrew(self):
-        workflow = (self.source / ".github/workflows/build.yml").read_text()
-        jobs = workflow.split("\n  publish-release:\n")
-        self.assertEqual(len(jobs), 2)
-        publish = jobs[1].split("\n  build:\n")[0]
-        self.assertIn("group: howler-release", publish)
-        self.assertIn("cancel-in-progress: false", publish)
-        self.assertIn("queue: max", publish)
-        self.assertNotIn("github.ref", publish.split("concurrency:")[1].split("steps:")[0])
-        self.assertIn("needs: build-app", publish)
-        self.assertIn("actions/download-artifact@", publish)
-        self.assertNotIn("Publish release", jobs[0])
-        self.assertIn("needs.build-app.result", workflow)
-        self.assertIn("needs.publish-release.result", workflow)
-        homebrew = workflow.split("\n  homebrew:\n")[1]
-        self.assertNotIn("concurrency:", homebrew)
-        self.assertIn("needs: build", homebrew)
+    def test_single_release_workflow_preserves_triggers_locks_and_secret_boundaries(self):
+        workflows = self.source / ".github/workflows"
+        self.assertFalse((workflows / "build.yml").exists())
+        self.assertFalse((workflows / "homebrew.yml").exists())
+        self.assertFalse((self.source / "scripts/ci-scope.mjs").exists())
+        self.assertFalse((self.source / "scripts/ci-scope.test.mjs").exists())
+
+        workflow = (workflows / "release.yml").read_text()
+        self.assertIn('tags: ["v*"]', workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("homebrew_tag:", workflow)
+        self.assertNotIn("pull_request:", workflow)
+        self.assertNotIn("branches:", workflow)
+
+        # Parse YAML syntax via macOS Ruby stdlib when available.
+        ruby = shutil.which("ruby")
+        if ruby:
+            parsed = subprocess.run(
+                [ruby, "-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.load_file(ARGV[0]))",
+                 str(workflows / "release.yml")],
+                capture_output=True, text=True, check=True,
+            )
+            doc = json.loads(parsed.stdout)
+            self.assertEqual(list(doc["jobs"].keys()), ["release"])
+            self.assertEqual(doc["permissions"], {"contents": "read"})
+            job = doc["jobs"]["release"]
+            self.assertEqual(job["runs-on"], "macos-latest")
+            self.assertEqual(job["permissions"], {"contents": "write"})
+            self.assertEqual(job["concurrency"], {
+                "group": "howler-release",
+                "cancel-in-progress": False,
+                "queue": "max",
+            })
+            steps = job["steps"]
+            self.assertEqual(steps[0].get("with", {}).get("persist-credentials"), False)
+
+            by_name = {step["name"]: step for step in steps if "name" in step}
+            publish_guard = "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
+            self.assertEqual(by_name["Fetch Sparkle tools"]["if"], publish_guard)
+            self.assertEqual(by_name["Publish release"]["if"], publish_guard)
+            self.assertIn("shasum -a 256 -c -", by_name["Fetch Sparkle tools"]["run"])
+
+            # Each secret is injected only into its owning step(s), never at job level.
+            self.assertNotIn("env", job)
+            secret_owners = {
+                "MACOS_CERT_P12_BASE64": {"Import signing certificate"},
+                "MACOS_CERT_PASSWORD": {"Import signing certificate"},
+                "NOTARY_KEY_P8_BASE64": {"Notarize app", "Notarize disk image"},
+                "NOTARY_KEY_ID": {"Notarize app", "Notarize disk image"},
+                "NOTARY_ISSUER_ID": {"Notarize app", "Notarize disk image"},
+                "SPARKLE_ED_PRIVATE_KEY": {"Publish release"},
+                "HOMEBREW_TAP_TOKEN": {"Create or reuse tap upgrade PR"},
+            }
+            for secret, allowed_steps in secret_owners.items():
+                actual_steps = {
+                    step.get("name") for step in steps
+                    if secret in json.dumps(step)
+                }
+                self.assertEqual(actual_steps, allowed_steps, secret)
+
+            # Build/test steps skip when retrying Homebrew only.
+            for name in ["Toolchain", "Test full suite", "Import signing certificate",
+                         "Build app bundle", "Build disk image", "Inspect bundle"]:
+                self.assertIn("inputs.homebrew_tag == ''", by_name[name]["if"], name)
+
+            # Homebrew steps run only in the canonical repo, verify before PR, and pass tag via env.
+            verify_step = by_name["Verify published release"]
+            pr_step = by_name["Create or reuse tap upgrade PR"]
+            for step in (verify_step, pr_step):
+                self.assertIn("github.repository == 'HiAriesZhou/Howler'", step["if"])
+                self.assertIn("inputs.homebrew_tag != ''", step["if"])
+            self.assertLess(steps.index(by_name["Publish release"]), steps.index(verify_step))
+            self.assertLess(steps.index(verify_step), steps.index(pr_step))
+            self.assertIn("RELEASE_TAG", verify_step["env"])
+            self.assertNotIn("inputs.homebrew_tag", verify_step["run"])
+            self.assertIn("scripts/homebrew.sh verify", verify_step["run"])
+            self.assertIn("scripts/homebrew.sh pr", pr_step["run"])
 
 
 if __name__ == "__main__":

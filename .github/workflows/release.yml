@@ -1,0 +1,161 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      homebrew_tag:
+        description: Published stable tag (vX.Y) to retry Homebrew tap PR only; leave blank for a verification build
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    concurrency:
+      group: howler-release
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Toolchain
+        if: github.event_name == 'push' || inputs.homebrew_tag == ''
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Test full suite
+        if: github.event_name == 'push' || inputs.homebrew_tag == ''
+        run: make check
+
+      - name: Import signing certificate
+        if: github.event_name == 'push' || inputs.homebrew_tag == ''
+        env:
+          CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          if [[ -z "$CERT_P12_BASE64" ]]; then
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo "error: tagged releases require a Developer ID signing certificate" >&2
+              exit 1
+            fi
+            echo "No signing certificate configured; building ad-hoc."
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          trap 'rm -f "$RUNNER_TEMP/cert.p12"' EXIT
+          echo "$CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/Developer ID Application/ { print $2; exit }')"
+          if [[ -z "$IDENTITY" ]]; then
+            echo "error: the certificate holds no Developer ID Application identity" >&2
+            exit 1
+          fi
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "SIGN_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+      - name: Build app bundle
+        if: github.event_name == 'push' || inputs.homebrew_tag == ''
+        run: ./scripts/bundle.sh
+
+      - name: Notarize app
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && env.SIGN_IDENTITY != ''
+        env:
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          if [[ -z "$NOTARY_KEY_P8_BASE64" || -z "$NOTARY_KEY_ID" || -z "$NOTARY_ISSUER_ID" ]]; then
+            echo "error: signed release without notarization credentials; Gatekeeper would still block it" >&2
+            exit 1
+          fi
+          NOTARY_KEY_PATH="$RUNNER_TEMP/notary.p8"
+          trap 'rm -f "$NOTARY_KEY_PATH"' EXIT
+          echo "$NOTARY_KEY_P8_BASE64" | base64 --decode > "$NOTARY_KEY_PATH"
+          NOTARY_KEY_PATH="$NOTARY_KEY_PATH" ./scripts/notarize.sh app
+
+      - name: Build disk image
+        if: github.event_name == 'push' || inputs.homebrew_tag == ''
+        run: ./scripts/dmg.sh
+
+      - name: Remove temporary signing keychain
+        if: always() && env.SIGN_KEYCHAIN != ''
+        run: |
+          security delete-keychain "$SIGN_KEYCHAIN" 2>/dev/null || rm -f "$SIGN_KEYCHAIN"
+          echo "SIGN_KEYCHAIN=" >> "$GITHUB_ENV"
+
+      - name: Notarize disk image
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && env.SIGN_IDENTITY != ''
+        env:
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          if [[ -z "$NOTARY_KEY_P8_BASE64" || -z "$NOTARY_KEY_ID" || -z "$NOTARY_ISSUER_ID" ]]; then
+            echo "error: signed release without notarization credentials; Gatekeeper would still block it" >&2
+            exit 1
+          fi
+          NOTARY_KEY_PATH="$RUNNER_TEMP/notary.p8"
+          trap 'rm -f "$NOTARY_KEY_PATH"' EXIT
+          echo "$NOTARY_KEY_P8_BASE64" | base64 --decode > "$NOTARY_KEY_PATH"
+          NOTARY_KEY_PATH="$NOTARY_KEY_PATH" ./scripts/notarize.sh dmg
+
+      - name: Inspect bundle
+        if: github.event_name == 'push' || inputs.homebrew_tag == ''
+        run: |
+          source app.config
+          plutil -p "build/stage.noindex/$APP_NAME.app/Contents/Info.plist"
+          codesign -dv "build/stage.noindex/$APP_NAME.app" 2>&1
+          spctl --assess --type execute --verbose=2 "build/stage.noindex/$APP_NAME.app" 2>&1 || true
+          ls -la build
+
+      - name: Fetch Sparkle tools
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/sparkle.tar.xz" \
+            https://github.com/sparkle-project/Sparkle/releases/download/2.10.0/Sparkle-2.10.0.tar.xz
+          echo "c2bf58aa8387266ac179357b1415d6f2635f044da8be41042af32425dae6da0c  $RUNNER_TEMP/sparkle.tar.xz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/sparkle" && tar -xf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle"
+          echo "SIGN_UPDATE=$RUNNER_TEMP/sparkle/bin/sign_update" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          source app.config
+          export APP_NAME BUNDLE_ID VERSION BUILD_NUMBER SPARKLE_FEED_URL
+          python3 scripts/release.py
+
+      - name: Verify published release
+        if: github.repository == 'HiAriesZhou/Howler' && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.homebrew_tag != ''))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.homebrew_tag || github.ref_name }}
+        run: bash scripts/homebrew.sh verify "$RELEASE_TAG" "$RUNNER_TEMP/howler-release.json"
+
+      - name: Create or reuse tap upgrade PR
+        if: github.repository == 'HiAriesZhou/Howler' && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.homebrew_tag != ''))
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: bash scripts/homebrew.sh pr "$RUNNER_TEMP/howler-release.json"
