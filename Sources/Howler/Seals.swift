@@ -9,6 +9,8 @@ struct Wax {
 
     static let crimson = Wax(light: Color(hex: 0xD9503F), base: Color(hex: 0xA0211B), deep: Color(hex: 0x560B08))
     static let amber = Wax(light: Color(hex: 0xF0C46A), base: Color(hex: 0xB5801F), deep: Color(hex: 0x5E3B08))
+    /// 青黛. Blue-green ink, dark enough to read on both daylight and candlelit paper.
+    static let teal = Wax(light: Color(hex: 0x7EAEA6), base: Color(hex: 0x2C6560), deep: Color(hex: 0x14322F))
 }
 
 /// A blob of sealing wax pressed with a signet: an irregular puddle, a sunken disc where
@@ -104,10 +106,11 @@ struct WaxPuddle: Shape {
 /// The model service's mark as a crimson wax seal (a monochrome letter or symbol).
 struct ProviderStamp: View {
     let glyph: ProviderGlyph?
+    var wax: Wax = .crimson
     var size: CGFloat = 48
 
     var body: some View {
-        WaxSeal(wax: .crimson, size: size, seed: seed) {
+        WaxSeal(wax: wax, size: size, seed: seed) {
             mark
         }
         .rotationEffect(.degrees(-8))

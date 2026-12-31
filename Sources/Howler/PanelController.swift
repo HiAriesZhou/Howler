@@ -66,6 +66,29 @@ final class PanelController {
         if panel.isVisible && panel.isKeyWindow { conceal() } else { show() }
     }
 
+    /// ⌥T. Read the front app's selection before this window becomes key, then translate it.
+    func beginTranslationShortcut() {
+        let selection = AccessibilitySelection.selectedText()
+        if let selection {
+            revealTranslation(selection)
+            return
+        }
+        guard !panel.isKeyWindow, AccessibilitySelection.isTrusted else {
+            revealTranslation(nil)
+            return
+        }
+        Task { @MainActor in
+            let text = await ClipboardSelection.capture(postCopy: SyntheticCopy.post)
+            self.revealTranslation(text)
+        }
+    }
+
+    private func revealTranslation(_ text: String?) {
+        viewModel.purpose = .translate
+        show()
+        if let text { viewModel.submitTranslation(text) }
+    }
+
     func show() { show(restoring: nil) }
 
     private func show(restoring previousFrame: CGRect?) {
@@ -228,12 +251,25 @@ final class PanelController {
         if keyMonitor == nil {
             keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 let consumed: Bool = MainActor.assumeIsolated {
+                    if let action = self?.letterKeyAction(event) {
+                        switch action {
+                        case .toggleMode:
+                            self?.viewModel.togglePurpose()
+                        case .copyAndConceal:
+                            if let answer = self?.viewModel.lastAnswer {
+                                self?.viewModel.copy(answer)
+                                self?.conceal()
+                            }
+                        case .copyLatest:
+                            if let answer = self?.viewModel.lastAnswer { self?.viewModel.copy(answer) }
+                        }
+                        return true
+                    }
                     switch event.keyCode {
                     case 53: return self?.handleEscape(event) ?? false // kVK_Escape
                     case ComposerInput.returnKeyCode, ComposerInput.keypadEnterKeyCode:
                         return self?.handleInlineNewline(event) ?? false
                     case 9: return self?.handlePasteImage(event) ?? false // kVK_ANSI_V
-                    case 8: return self?.handleCopyAnswer(event) ?? false // kVK_ANSI_C
                     default: return false
                     }
                 }
@@ -320,17 +356,23 @@ final class PanelController {
         return true
     }
 
-    /// ⌘C with nothing selected copies the latest answer; with a selection it copies that,
-    /// as everywhere else.
-    private func handleCopyAnswer(_ event: NSEvent) -> Bool {
-        guard event.window === panel,
-              event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-              !viewModel.isStreaming,
-              let answer = viewModel.lastAnswer,
-              !hasSelectionToCopy()
-        else { return false }
-        viewModel.copy(answer)
-        return true
+    private func letterKeyAction(_ event: NSEvent) -> LetterKeys.Action? {
+        guard event.window === panel else { return nil }
+        return LetterKeys.action(
+            keyCode: event.keyCode,
+            modifiers: Self.composerModifiers(event.modifierFlags),
+            isComposing: isComposing(),
+            composerFocused: activeComposerEditor() != nil,
+            hasTextSelection: hasSelectionToCopy(),
+            hasFinishedAnswer: viewModel.lastAnswer != nil,
+            isStreaming: viewModel.isStreaming
+        )
+    }
+
+    private func isComposing() -> Bool {
+        if let editor = panel.firstResponder as? NSTextInputClient, editor.hasMarkedText() { return true }
+        if let editor = panel.fieldEditor(false, for: nil) as? NSTextView, editor.hasMarkedText() { return true }
+        return false
     }
 
     /// Whether whatever would take a plain ⌘C (the question field, or answer text the user

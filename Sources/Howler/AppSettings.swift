@@ -3,13 +3,14 @@ import HowlerCore
 import ServiceManagement
 
 enum ShortcutAction: CaseIterable {
-    case letter, settings, capture
+    case letter, settings, capture, translate
 
     var standard: HotKeyCombo {
         switch self {
         case .letter: .standard
         case .settings: .settings
         case .capture: .screenshot
+        case .translate: .translate
         }
     }
 
@@ -18,6 +19,7 @@ enum ShortcutAction: CaseIterable {
         case .letter: "Open \(AppInfo.name)"
         case .settings: "Open Settings"
         case .capture: "Capture and Explain"
+        case .translate: "Translate / Look Up"
         }
     }
 
@@ -26,6 +28,7 @@ enum ShortcutAction: CaseIterable {
         case .letter: "hotKey"
         case .settings: "settingsHotKey"
         case .capture: "screenshotHotKey"
+        case .translate: "translateHotKey"
         }
     }
 }
@@ -51,12 +54,15 @@ final class AppSettings: ObservableObject {
     @Published private(set) var isSavingAPIKey = false
     @Published private(set) var checkState: CheckState = .unchecked
     @Published private(set) var replyLanguage: String
+    @Published private(set) var translationTarget: String
     @Published private(set) var connectionVersion = UUID()
     @Published private(set) var hotKey: HotKeyCombo?
     @Published private(set) var settingsHotKey: HotKeyCombo?
     @Published private(set) var screenshotHotKey: HotKeyCombo?
+    @Published private(set) var translateHotKey: HotKeyCombo?
     @Published var screenshotHotKeyRegistered = true
     @Published var settingsHotKeyRegistered = true
+    @Published var translateHotKeyRegistered = true
     @Published var recordingAction: ShortcutAction = .letter
     /// Set by the app delegate after trying to register `hotKey`.
     @Published var hotKeyRegistered = true
@@ -119,7 +125,9 @@ final class AppSettings: ObservableObject {
         hotKey = Self.loadShortcut(.letter, from: defaults)
         settingsHotKey = Self.loadShortcut(.settings, from: defaults)
         replyLanguage = store.replyLanguage
+        translationTarget = TranslationTarget.normalize(defaults.string(forKey: TranslationTarget.defaultsKey) ?? "")
         screenshotHotKey = Self.loadShortcut(.capture, from: defaults)
+        translateHotKey = Self.loadShortcut(.translate, from: defaults)
         instructions = store.instructions
         instructionsAreSuggested = store.instructionsAreSuggested
         store.migrateLegacySetup()
@@ -153,6 +161,8 @@ final class AppSettings: ObservableObject {
         if pending != pendingDirectService { pendingDirectService = pending }
         if connectionChanged { connectionVersion = UUID() }
         if replyLanguage != store.replyLanguage { replyLanguage = store.replyLanguage }
+        let target = TranslationTarget.normalize(defaults.string(forKey: TranslationTarget.defaultsKey) ?? "")
+        if target != translationTarget { translationTarget = target }
         let present = store.hasKey
         if !present { keyCache = nil }
         if present != hasKey { hasKey = present }
@@ -324,6 +334,13 @@ final class AppSettings: ObservableObject {
         reload()
     }
 
+    func setTranslationTarget(_ raw: String) {
+        let value = TranslationTarget.normalize(raw)
+        guard value != translationTarget else { return }
+        defaults.set(value, forKey: TranslationTarget.defaultsKey)
+        translationTarget = value
+    }
+
     // MARK: Hotkey
 
     /// Missing data means the default; JSON null means deliberately disabled.
@@ -344,6 +361,7 @@ final class AppSettings: ObservableObject {
         case .letter: hotKey
         case .settings: settingsHotKey
         case .capture: screenshotHotKey
+        case .translate: translateHotKey
         }
     }
 
@@ -362,6 +380,7 @@ final class AppSettings: ObservableObject {
         case .letter: hotKey = combo
         case .settings: settingsHotKey = combo
         case .capture: screenshotHotKey = combo
+        case .translate: translateHotKey = combo
         }
         if let data = try? JSONEncoder().encode(combo) { defaults.set(data, forKey: action.defaultsKey) }
         return true

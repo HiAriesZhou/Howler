@@ -40,8 +40,10 @@ struct Transcript<LeadingContent: View>: View {
                         ForEach(Array(turns.enumerated()), id: \.element.id) { index, turn in
                             VStack(alignment: .leading, spacing: 14) {
                                 if index > 0 { Flourish().padding(.vertical, 6) }
-                                QuestionLine(message: turn.question)
-                                answer(for: turn.answer)
+                                if !turn.question.content.isEmpty {
+                                    QuestionLine(message: turn.question)
+                                }
+                                answer(for: turn.answer, question: turn.question.content)
                             }
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("transcript")) } action: { frame in
                                 if index == 0 { holdIfGrownAbove(turn.id, frame) }
@@ -97,12 +99,16 @@ struct Transcript<LeadingContent: View>: View {
     }
 
     @ViewBuilder
-    private func answer(for message: ChatMessage) -> some View {
+    private func answer(for message: ChatMessage, question: String) -> some View {
         if message.id == viewModel.writingID {
             WritingAnswer(content: message.content, quill: viewModel.quill)
         } else if !message.content.isEmpty {
             VStack(alignment: .trailing, spacing: 2) {
-                InkMarkdown(markdown: message.content)
+                if let lookup = viewModel.lookupDisplay(message) {
+                    LookupResult(lookup: lookup, spoken: lookup.headword.isEmpty ? question : lookup.headword)
+                } else {
+                    InkMarkdown(markdown: message.content)
+                }
                 CopyAnswerButton(copied: viewModel.copiedID == message.id) {
                     viewModel.copy(message)
                 }
@@ -185,6 +191,45 @@ private struct ErrorLine: View {
         .font(Lettering.marginalia(14))
         .foregroundStyle(parchment.error)
         .textSelection(.enabled)
+    }
+}
+
+private struct LookupResult: View {
+    let lookup: TranslationAnswer.Lookup
+    let spoken: String
+    @Environment(\.parchment) private var parchment
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(headline)
+                .font(Lettering.prose(17))
+                .foregroundStyle(parchment.ink)
+                .tint(parchment.fadedInk)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+                .environment(\.openURL, OpenURLAction { url in
+                    guard url.scheme == "howler-speak" else { return .discarded }
+                    AmericanSpeech.speak(spoken)
+                    return .handled
+                })
+            if !lookup.gloss.isEmpty {
+                Text(lookup.gloss)
+                    .font(Lettering.prose(17))
+                    .foregroundStyle(parchment.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+        }
+    }
+
+    private var headline: AttributedString {
+        var line = AttributedString(lookup.headword.isEmpty ? "" : lookup.headword + " ")
+        var ipa = AttributedString(lookup.ipa)
+        ipa.link = URL(string: "howler-speak://local")
+        ipa.foregroundColor = parchment.fadedInk
+        line.append(ipa)
+        return line
     }
 }
 
