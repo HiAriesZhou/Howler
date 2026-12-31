@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Published stable release tag (vX.Y.Z)
+        description: Published stable release tag (vX.Y)
         required: true
         type: string
 

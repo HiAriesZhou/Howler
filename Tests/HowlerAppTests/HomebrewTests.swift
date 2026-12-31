@@ -6,10 +6,13 @@ final class HomebrewTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("scripts/homebrew.sh")
-        let tag = "v0.1.13"
+        let version: String
+        let tag: String
         var digest = ""
 
-        init() throws {
+        init(version: String = "0.1.13", previous: String = "0.1.12") throws {
+            self.version = version
+            self.tag = "v\(version)"
             for path in ["bin", "tmp", "Howler.app/Contents/MacOS"] {
                 try FileManager.default.createDirectory(at: root.appendingPathComponent(path), withIntermediateDirectories: true)
             }
@@ -18,10 +21,10 @@ final class HomebrewTests: XCTestCase {
             digest = String(hash.output.prefix(64))
             try write(tag, "latest")
             try release()
-            try base(version: "0.1.12")
+            try base(version: previous)
             try write("[]", "prs.json")
             try write(#"{"files":[{"filename":"Casks/howler.rb","status":"modified"}]}"#, "compare.json")
-            let info: [String: String] = ["CFBundleShortVersionString": "0.1.13", "CFBundleIdentifier": "com.hiarieszhou.howler"]
+            let info: [String: String] = ["CFBundleShortVersionString": version, "CFBundleIdentifier": "com.hiarieszhou.howler"]
             try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
                 .write(to: root.appendingPathComponent("Howler.app/Contents/Info.plist"))
             try write("fixture executable", "Howler.app/Contents/MacOS/Howler")
@@ -146,7 +149,7 @@ final class HomebrewTests: XCTestCase {
             try save(["content": Data(cask.utf8).base64EncodedString(), "sha": "oldblob"], "base.json")
         }
         func manifest() throws {
-            try save(["tag": tag, "version": "0.1.13", "sha256": digest], "manifest.json")
+            try save(["tag": tag, "version": version, "sha256": digest], "manifest.json")
         }
         func run(_ mode: String, tag: String? = nil, extra: [String: String] = [:]) throws -> (status: Int32, output: String) {
             var env = ["PATH": root.appendingPathComponent("bin").path + ":/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin",
@@ -349,5 +352,32 @@ final class HomebrewTests: XCTestCase {
         XCTAssertNotEqual(result.status, 0)
         XCTAssertTrue(result.output.contains("HOMEBREW_TAP_TOKEN"))
         XCTAssertEqual(f.read("calls"), "")
+    }
+
+    func testTwoPartVersionUpgradesFromLegacyAndNextMinor() throws {
+        for (previous, next) in [("0.1.19", "1.0"), ("1.0", "1.1"), ("1.2", "1.10")] {
+            let f = try Fixture(version: next, previous: previous)
+            XCTAssertEqual(try f.run("verify").status, 0)
+            let pr = try f.run("pr")
+            XCTAssertEqual(pr.status, 0, pr.output)
+            let encoded = try XCTUnwrap(try f.json("update-request.json")["content"] as? String)
+            let updated = String(decoding: try XCTUnwrap(Data(base64Encoded: encoded)), as: UTF8.self)
+            XCTAssertTrue(updated.contains("  version \"\(next)\""), updated)
+        }
+        let downgrade = try Fixture(version: "1.0", previous: "1.1")
+        try downgrade.manifest()
+        let rejected = try downgrade.run("pr")
+        XCTAssertNotEqual(rejected.status, 0)
+        XCTAssertFalse(downgrade.read("calls").contains("POST"))
+        XCTAssertFalse(downgrade.read("calls").contains("PUT"))
+
+        let invalidFixture = try Fixture(version: "1.0", previous: "0.1.19")
+        for badTag in ["v01.0", "v1.00", "v1"] {
+            try invalidFixture.write("", "calls")
+            let invalid = try invalidFixture.run("verify", tag: badTag)
+            XCTAssertNotEqual(invalid.status, 0, badTag)
+            XCTAssertTrue(invalid.output.contains("expected a stable vX.Y tag"), invalid.output)
+            XCTAssertEqual(invalidFixture.read("calls"), "", badTag)
+        }
     }
 }

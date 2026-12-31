@@ -19,9 +19,10 @@ def require(condition, message):
 
 
 def version(tag):
-    require(re.fullmatch(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag),
-            "expected a stable vX.Y.Z tag")
-    return tuple(int(part) for part in tag[1:].split("."))
+    require(re.fullmatch(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?", tag),
+            "expected a stable vX.Y tag")
+    parts = [int(part) for part in tag[1:].split(".")]
+    return (parts[0], parts[1], parts[2] if len(parts) == 3 else 0)
 
 
 def run(args, **kwargs):

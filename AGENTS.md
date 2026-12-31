@@ -24,8 +24,8 @@ When reading `Makefile` or `Package.swift`, building, testing, running a demo, o
 
 ## Versions
 
-- `app.config` holds `VERSION` and `BUILD_NUMBER`. Bump both in their own commit (`chore: bump version to X.Y.Z`).
-- Stay on 0.1.x and bump only the patch number.
+- `app.config` holds `VERSION` and `BUILD_NUMBER`. Bump both in their own commit (`chore: bump version to X.Y`).
+- Use two-part `MAJOR.MINOR` versioning (e.g. `1.0`, `1.1`, `2.0`), with no patch component.
 - `BUILD_NUMBER` goes up by one every release. Sparkle compares it to decide whether an update is newer.
 
 ## Releasing
@@ -33,7 +33,7 @@ When reading `Makefile` or `Package.swift`, building, testing, running a demo, o
 Write user-facing bullets in `docs/releases/<VERSION>.md` before tagging. CI uses that file for both the GitHub Release and the embedded notes in the update panel; PR titles are not release notes.
 
 1. Merge the pull request. Use rebase and merge when it has several commits.
-2. Push an annotated tag `vX.Y.Z` on the merge commit. It must match `VERSION`.
+2. Push an annotated tag `vX.Y` on the merge commit. It must match `VERSION`.
 3. CI tests, builds, signs and notarizes. It then creates the GitHub Release with `Howler.zip`, `Howler.dmg` and `appcast.xml` in one step.
 
 Don't create the GitHub Release yourself before CI finishes. It would become "latest" without `appcast.xml`, and installed copies would get a 404 from `SUFeedURL` until CI catches up. The secrets CI needs, and the Sparkle update key, are described in `docs/release-signing.md`. Keys never go into the repo or a chat.
