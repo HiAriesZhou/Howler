@@ -227,13 +227,11 @@ final class ChatViewModel: ObservableObject {
         let target = draftImageID
         let source = attachment?.text ?? text
         let translation: TranslationKind? = purpose == .translate ? TranslationRouting.kind(for: source) : nil
-        let priorExchange = queue.tasks.contains { $0.state == .completed || $0.state == .skipped }
         queue.enqueue(ConversationTask(
             question: text, attachment: attachment, imageID: target,
             language: settings.resolvedReplyLanguage, systemPrompt: settings.systemPrompt,
             translation: translation,
-            translationTarget: translation == nil ? nil : settings.translationTarget,
-            allowsFollowUp: translation != nil && priorExchange
+            translationTarget: translation == nil ? nil : settings.translationTarget
         ))
         input = ""
         attachment = nil
@@ -354,15 +352,22 @@ final class ChatViewModel: ObservableObject {
         var question = displayQuestion(current)
         if question.isEmpty { question = current.question }
         if let context = current.attachment, context.text != nil { question = context.prompt(for: question) }
-        var instructions = ReplyLanguage.instruction(current.language)
-        if current.kind == .screenshotIntroduction { instructions += "\n" + ReplyLanguage.screenshotIntroduction }
+        var instructions: String
         if let kind = current.translation {
-            instructions += "\n" + TranslationPrompt.instructions(
+            let followUp = queue.tasks.contains {
+                $0.id != current.id && ($0.state == .completed || $0.state == .skipped)
+            }
+            instructions = TranslationPrompt.instructions(
                 kind: kind,
                 native: current.language,
                 target: current.translationTarget ?? TranslationTarget.fallback,
-                allowsFollowUp: current.allowsFollowUp
+                allowsFollowUp: followUp
             )
+        } else {
+            instructions = ReplyLanguage.instruction(current.language)
+            if current.kind == .screenshotIntroduction {
+                instructions += "\n" + ReplyLanguage.screenshotIntroduction
+            }
         }
         let picture = image(current.imageID)?.attachment
         history.append(ChatMessage(id: current.id, role: .user, content: question,
