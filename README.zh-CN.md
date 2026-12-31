@@ -15,7 +15,6 @@
 
 <p align="center">
   <a href="https://github.com/HiAriesZhou/Howler/releases"><img src="https://img.shields.io/github/v/release/HiAriesZhou/Howler?include_prereleases&style=flat-square&color=a0211b&label=release" alt="最新版本"></a>
-  <a href="https://github.com/HiAriesZhou/Howler/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/HiAriesZhou/Howler/build.yml?branch=main&style=flat-square&label=build" alt="构建状态"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-3b2f25?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-5.10-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 5.10">
   <img src="https://img.shields.io/badge/dependencies-Sparkle-b5801f?style=flat-square" alt="唯一依赖：Sparkle">
@@ -164,13 +163,14 @@ $H config show
 需要 Xcode 15.3+（Swift 5.10+）和 macOS 14+。唯一的第三方依赖是负责安装更新的 [Sparkle](https://github.com/sparkle-project/Sparkle)（版本固定在 `Package.swift`）。
 
 ```bash
-make test   # 快速核心测试，不构建应用、不运行 UI 测试或加载 Sparkle
+make check    # 统一本地验证（全部 Swift 测试、发布流程夹具与脚本语法检查）
+make test     # 快速核心测试，不构建应用、不运行 UI 测试或加载 Sparkle
 make test-app # 原生行为和交互测试（macOS）
-make test-all # 完整测试，包含发布工具夹具
-make app    # universal 构建，生成 build/Howler.zip，应用放在 build/stage.noindex（ad-hoc，或用 SIGN_IDENTITY 签名）
-make dmg    # 同一个应用打成 build/Howler.dmg，附 Applications 快捷方式
-make run    # 构建并打开
-make icon   # 由 Sources/Howler/AppIconArt.swift 重新渲染 Resources/AppIcon.icns
+make test-all # 完整 Swift 测试，包含发布工具夹具
+make app      # universal 构建，生成 build/Howler.zip，应用放在 build/stage.noindex（ad-hoc，或用 SIGN_IDENTITY 签名）
+make dmg      # 同一个应用打成 build/Howler.dmg，附 Applications 快捷方式
+make run      # 构建并打开
+make icon     # 由 Sources/Howler/AppIconArt.swift 重新渲染 Resources/AppIcon.icns
 ```
 
 调试构建自带演示模式，不需要 Key，也不联网：
@@ -181,7 +181,7 @@ HOWLER_DEMO=1 .build/debug/Howler          # 其他变体：long、multi、dismi
 HOWLER_DEMO_DARK=1 HOWLER_DEMO=1 .build/debug/Howler
 ```
 
-改应用名或 Bundle ID：修改 [`app.config`](app.config) 后重新构建。发布：按两位 `MAJOR.MINOR` 规则更新 `VERSION`（如 `1.0`、`1.1`）并递增 `BUILD_NUMBER`，通过 pull request 合并后推送同名的附注 `v` tag，CI 会自动测试、构建、签名、公证并发布 Release（见 [release signing](docs/release-signing.md)）。手动验收清单见 [ACCEPTANCE.md](ACCEPTANCE.md)。
+改应用名或 Bundle ID：修改 [`app.config`](app.config) 后重新构建。日常验证在本地运行 `make check`。发布：按两位 `MAJOR.MINOR` 规则更新 `VERSION`（如 `1.0`、`1.1`）并递增 `BUILD_NUMBER`，通过 pull request 合并后推送同名的附注 `v` tag，GitHub Actions（`.github/workflows/release.yml`）会自动测试、构建、签名、公证、发布 Release 并发起 Homebrew Tap 更新 PR（见 [release signing](docs/release-signing.md)）。手动验收清单见 [ACCEPTANCE.md](ACCEPTANCE.md)。
 
 <details>
 <summary>从 Napkin 或 QuickAsk 升级</summary>

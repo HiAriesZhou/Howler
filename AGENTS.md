@@ -20,7 +20,7 @@ Howler is a macOS 14+ menu bar app (Swift 5.10, SwiftPM). `HowlerCore` holds the
 
 ## Commands
 
-When reading `Makefile` or `Package.swift`, building, testing, running a demo, or preparing a pull request, read [docs/agent-guide.md](docs/agent-guide.md).
+Routine verification is local-first (`make check` runs all Swift test suites, release-workflow fixtures and shell syntax checks). When reading `Makefile` or `Package.swift`, building, testing, running a demo, or preparing a pull request, read [docs/agent-guide.md](docs/agent-guide.md).
 
 ## Versions
 
@@ -30,18 +30,20 @@ When reading `Makefile` or `Package.swift`, building, testing, running a demo, o
 
 ## Releasing
 
-Write user-facing bullets in `docs/releases/<VERSION>.md` before tagging. CI uses that file for both the GitHub Release and the embedded notes in the update panel; PR titles are not release notes.
+GitHub Actions runs a single workflow (`.github/workflows/release.yml`) triggered only by `v*` tags and manual `workflow_dispatch`. Routine PRs and `main` pushes are verified locally with `make check`.
 
-1. Merge the pull request. Use rebase and merge when it has several commits.
+Write user-facing bullets in `docs/releases/<VERSION>.md` before tagging. The release workflow uses that file for both the GitHub Release and the embedded notes in the update panel; PR titles are not release notes.
+
+1. Verify locally (`make check`, plus targeted packaging or manual checks when relevant) and merge the pull request. Use rebase and merge when it has several commits.
 2. Push an annotated tag `vX.Y` on the merge commit. It must match `VERSION`.
-3. CI tests, builds, signs and notarizes. It then creates the GitHub Release with `Howler.zip`, `Howler.dmg` and `appcast.xml` in one step.
+3. `.github/workflows/release.yml` tests, builds, signs, notarizes and publishes the GitHub Release with `Howler.zip`, `Howler.dmg` and `appcast.xml` in one step.
 
-Don't create the GitHub Release yourself before CI finishes. It would become "latest" without `appcast.xml`, and installed copies would get a 404 from `SUFeedURL` until CI catches up. The secrets CI needs, and the Sparkle update key, are described in `docs/release-signing.md`. Keys never go into the repo or a chat.
+Don't create the GitHub Release yourself before the release workflow finishes. It would become "latest" without `appcast.xml`, and installed copies would get a 404 from `SUFeedURL` until publication completes. The secrets the workflow needs, and the Sparkle update key, are described in `docs/release-signing.md`. Keys never go into the repo or a chat.
 
-After the release job succeeds, `.github/workflows/homebrew.yml` verifies the
+After release publication succeeds in the same workflow, `.github/workflows/release.yml` verifies the
 published DMG and opens or reuses a version-specific PR for `Casks/howler.rb` in
 `HiAriesZhou/homebrew-tap`. Its write step requires `HOMEBREW_TAP_TOKEN`; setup and
-manual retry instructions are in `docs/release-signing.md`. Do not bypass tap CI
+manual retry instructions (`workflow_dispatch` with `homebrew_tag`) are in `docs/release-signing.md`. Do not bypass tap CI
 or merge automatically. Missing credentials or verification failures stop the
-Homebrew job; retry that job without republishing the app. The README install
+Homebrew step without undoing the app release; retry Homebrew via `workflow_dispatch` without republishing the app. The README install
 command is `brew install --cask hiarieszhou/tap/howler`; in-app updates remain with Sparkle.
