@@ -38,7 +38,7 @@ Press **⌥H** anywhere. A letter settles at the top of the screen, already seal
 
 - **Parchment, not a text box.** The paper has deckled edges, fibers and a fold crease. The newest exchange appears first. The sheet grows downward with the reply up to a compact height limit (or the screen bottom), then stays in place while longer replies, the queue, and open attachments scroll inside. Resizing the height manually locks it until you close the letter. Sending a question returns to the top.
 - **A quill that writes.** Answers stream in at a hand's pace. Fresh ink glows gold before it settles to sepia, and the quill rests after the last word. While the model thinks, the quill hovers and counts the seconds.
-- **Wax seals.** The crimson seal names the model writing to you. Paste a long text or a picture, or capture a region of the screen, and it is sealed into an amber seal cut with runes instead of filling your question.
+- **Wax seals.** The seal at the top left names the model. Crimson is a question; teal is translation and lookup. Click it, or press Tab while writing, to switch. Control-click it for the model menu. Paste a long text or a picture, or capture a region of the screen, and it is sealed into an amber seal cut with runes instead of filling your question.
 - **Burn after reading.** Press Esc to close the letter and clear the conversation immediately. Press ⌥H instead if you want to set it aside and come back to it later.
 
 <p align="center">
@@ -122,10 +122,13 @@ The model can't search the web: it answers from what it was trained on, and the 
 | | |
 | --- | --- |
 | **⌥H** | Show or focus the letter. Press again while focused to conceal it, keeping the conversation. Change or clear it in Settings › Shortcut. |
+| **⌥T** | Translate or look up the selection. A word or short phrase is looked up; other text is translated. A long selection is sealed and sent. With no selection, or without Accessibility permission, the letter opens in translation mode. Change or clear it in Settings › Shortcut. |
 | **⌥⇧H** | Capture a region, send it immediately and introduce it automatically. Change or clear this shortcut in Settings › Shortcut. |
 | **⌥,** | Open Settings from any app. Change or clear it in Settings › Shortcut |
 | **↩** / **⇧↩** (or **⌥↩**) | Send / new line |
-| **⌘C** | Copy the latest answer (or click ❧ Copy). With text selected, it copies the selection. |
+| **Tab** | Switch between a question and translation while typing. It does not interrupt input-method composition. |
+| **⌘C** | Copy the latest answer (or click ❧ Copy). A translation copies only the translation; a lookup copies only the short definition. With text selected, it copies the selection, including the headword and pronunciation if you drag across them. |
+| **⌘↩** | Copy that same plain result and conceal the letter. ⌥H brings it back. Esc still clears it. |
 | **+ Attach** | Paste from the clipboard, or capture a screen region |
 | **⌘V** | Short text goes into the question. Text of 280+ characters or 3+ lines, or a picture, is sealed as an attachment, including an image copied in a browser or an image file copied in Finder. |
 | **Esc** | Close the letter and clear the conversation. Esc first cancels composition, capture or an open preview. |
@@ -137,20 +140,20 @@ Capture and Explain sends your selected region to the configured model immediate
 
 Further screenshots add introductions to the same queue. The input shows which screenshot a question refers to and lets you change it. A new capture does not silently change existing drafts or queued questions. Click the amber seal to preview the selected image.
 
-Settings has three tabs: General, Prompt and Shortcut. All three shortcuts can be changed or cleared in Shortcut. Click the clear button, or press Delete while recording, to disable that global shortcut; an empty field stays empty after restart. Restore its default with the reset button. Recording and resetting check conflicts against other configured shortcuts. Menu actions and manual capture in Attach remain available, and existing replies continue. The menu bar menu uses complete, left-aligned text labels without icons.
+Settings has three tabs: General, Prompt and Shortcut. All four shortcuts can be changed or cleared in Shortcut. Click the clear button, or press Delete while recording, to disable that global shortcut; an empty field stays empty after restart. Restore its default with the reset button. Recording and resetting check conflicts against other configured shortcuts. Menu actions and manual capture in Attach remain available, and existing replies continue. The menu bar menu uses complete, left-aligned text labels without icons.
 
 The Shortcuts app can start the same capture without a keyboard shortcut. Add the Open URLs action with exactly `howler://capture`, then run that shortcut from the menu bar, Control Center or the Dock. Howler asks you to drag a region and does not read the screen until you do. A link with a question, image or any other parameter does nothing. If Howler is not running, the shortcut opens it and then starts the selection.
 
-Settings › General › Reply language follows your macOS preferred language by default, regardless of the screenshot language, or lets you choose a language. An explicit language request in a question overrides the default for that turn. Custom system instructions may affect how well the model follows it.
+Settings › General › Reply language follows your macOS preferred language by default, regardless of the screenshot language, or lets you choose a language. That language is also the native language for translation. **Translate into** sets the foreign language, English unless you change it; you can pick a common language or type another name. Text in your reply language is translated into that language, and other text is translated into your reply language. A lookup shows the word, one American pronunciation, and a short definition in your reply language. Click the pronunciation to hear it spoken on this Mac. An explicit language request in a question overrides the default for that turn. Custom system instructions may affect how well the model follows it.
 
 Concealing the letter, clicking outside or opening Settings keeps the conversation in memory. Closing it with Esc or quitting clears it; restarting does not restore it. A model setup or key change pauses the queue until you explicitly continue. Leave out passwords and other secrets. Screen capture asks for Screen & System Audio Recording permission the first time. Howler only takes a still image of the region you drag and never records audio; macOS simply grants screen and audio access together.
 
 ## Privacy
 
 - No chat history, ever. Messages and parsed-answer caches are cleared when you close the letter with Esc or quit the app. A concealed letter stays in memory. A screen capture uses a temporary PNG that Howler attempts to delete after reading it.
-- Stored: the model setup, its last check, your system prompt instructions, three optional shortcuts and reply language preference (UserDefaults), plus the API key (Keychain).
+- Stored: the model setup, its last check, your system prompt instructions, four optional shortcuts, the reply language and the translation language (UserDefaults), plus the API key (Keychain).
 - The system prompt carries the date in UTC; tasks add the necessary reply language instruction. They send no full system language list, name, region, time zone or location.
-- The clipboard and the screen are read only when you paste or capture. Capture and Explain sends the selected region immediately. Clearing the local conversation does not delete data retained by your model service.
+- The clipboard and the screen are read only when you paste, capture, or press the translate shortcut. That shortcut first reads the selected text through Accessibility and does not touch the clipboard. If Accessibility is already allowed and that read finds nothing, Howler simulates Copy, reads the new text, and restores the previous clipboard. It does not ask for Accessibility when it launches. Without that permission, or with nothing selected, it only opens the letter. Capture and Explain sends the selected region immediately. Clearing the local conversation does not delete data retained by your model service.
 - No logs, no telemetry. Network requests use an ephemeral `URLSession`.
 - Update checks fetch `appcast.xml` from Howler's latest GitHub Release, at most once a day, and only after you allow it. They send no system profile; GitHub sees only the request, with the app and Sparkle versions in its User-Agent. Turn them off in Settings › General.
 - The command line never prints the key.
@@ -174,7 +177,7 @@ Debug builds include a demo mode that needs no key and no network:
 
 ```bash
 swift build
-HOWLER_DEMO=1 .build/debug/Howler          # also: long, multi, dismiss, reopen, image, setup, settings
+HOWLER_DEMO=1 .build/debug/Howler          # also: long, multi, dismiss, reopen, image, setup, settings, lookup, translate
 HOWLER_DEMO_DARK=1 HOWLER_DEMO=1 .build/debug/Howler
 ```
 
