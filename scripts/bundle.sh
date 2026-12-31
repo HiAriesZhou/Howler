@@ -34,8 +34,13 @@ case "${1:-}" in
         exit 2
         ;;
 esac
+ARCH_LIST=()
 ARCH_FLAGS=()
-for arch in $ARCHS; do ARCH_FLAGS+=(--arch "$arch"); done
+for arch in $ARCHS; do
+    ARCH_LIST+=("$arch")
+    ARCH_FLAGS+=(--arch "$arch")
+done
+(( ${#ARCH_LIST[@]} > 0 )) || { echo "error: ARCHS must name at least one architecture" >&2; exit 1; }
 
 echo "==> swift build -c ${CONFIGURATION} (${ARCHS})"
 swift build -c "$CONFIGURATION" --product "$EXECUTABLE_PRODUCT" "${ARCH_FLAGS[@]}"
@@ -110,9 +115,10 @@ sign "$SPARKLE"
 sign "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 lipo -info "$APP/Contents/MacOS/$APP_NAME"
-# shellcheck disable=SC2086 # ARCHS is a space-separated list
-lipo "$APP/Contents/MacOS/$APP_NAME" -verify_arch $ARCHS \
-    || { echo "error: binary does not contain every architecture in: $ARCHS" >&2; exit 1; }
+for arch in "${ARCH_LIST[@]}"; do
+    lipo "$APP/Contents/MacOS/$APP_NAME" -verify_arch "$arch" \
+        || { echo "error: binary does not contain every architecture in: ${ARCH_LIST[*]}" >&2; exit 1; }
+done
 
 echo "Built $APP"
 if [[ -n "$COMMIT" ]]; then
