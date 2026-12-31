@@ -18,7 +18,7 @@ final class ComposerNewlineTests: XCTestCase {
         let editor = makeFieldEditor(text: "Hello")
 
         let shiftConsumed = PanelController.dispatchInlineNewline(
-            keyCode: ComposerReturnKey.returnKeyCode,
+            keyCode: ComposerInput.returnKeyCode,
             modifierFlags: [.shift],
             editor: editor
         )
@@ -27,7 +27,7 @@ final class ComposerNewlineTests: XCTestCase {
 
         editor.insertText("World", replacementRange: NSRange(location: NSNotFound, length: 0))
         let capsShiftKeypad = PanelController.dispatchInlineNewline(
-            keyCode: ComposerReturnKey.keypadEnterKeyCode,
+            keyCode: ComposerInput.keypadEnterKeyCode,
             modifierFlags: [.shift, .capsLock, .numericPad],
             editor: editor
         )
@@ -35,7 +35,7 @@ final class ComposerNewlineTests: XCTestCase {
         XCTAssertEqual(editor.string, "Hello\nWorld\n")
 
         let optionConsumed = PanelController.dispatchInlineNewline(
-            keyCode: ComposerReturnKey.returnKeyCode,
+            keyCode: ComposerInput.returnKeyCode,
             modifierFlags: [.option],
             editor: editor
         )
@@ -48,7 +48,7 @@ final class ComposerNewlineTests: XCTestCase {
         editor.setSelectedRange(NSRange(location: 5, length: 1)) // select the space
 
         XCTAssertTrue(PanelController.dispatchInlineNewline(
-            keyCode: ComposerReturnKey.returnKeyCode,
+            keyCode: ComposerInput.returnKeyCode,
             modifierFlags: [.shift],
             editor: editor
         ))
@@ -59,12 +59,12 @@ final class ComposerNewlineTests: XCTestCase {
         let editor = makeFieldEditor(text: "First\nSecond")
 
         XCTAssertFalse(PanelController.dispatchInlineNewline(
-            keyCode: ComposerReturnKey.returnKeyCode,
+            keyCode: ComposerInput.returnKeyCode,
             modifierFlags: [],
             editor: editor
         ))
         XCTAssertFalse(PanelController.dispatchInlineNewline(
-            keyCode: ComposerReturnKey.keypadEnterKeyCode,
+            keyCode: ComposerInput.keypadEnterKeyCode,
             modifierFlags: [.numericPad],
             editor: editor
         ))
@@ -77,7 +77,7 @@ final class ComposerNewlineTests: XCTestCase {
                                 replacementRange: NSRange(location: 0, length: 2))
         XCTAssertTrue(composing.hasMarkedText())
         XCTAssertFalse(PanelController.dispatchInlineNewline(
-            keyCode: ComposerReturnKey.returnKeyCode,
+            keyCode: ComposerInput.returnKeyCode,
             modifierFlags: [.shift],
             editor: composing
         ))
@@ -85,7 +85,7 @@ final class ComposerNewlineTests: XCTestCase {
 
         let externalMarked = makeFieldEditor(text: "draft")
         XCTAssertFalse(PanelController.dispatchInlineNewline(
-            keyCode: ComposerReturnKey.returnKeyCode,
+            keyCode: ComposerInput.returnKeyCode,
             modifierFlags: [.shift],
             editor: externalMarked,
             hasMarkedText: true
@@ -95,7 +95,7 @@ final class ComposerNewlineTests: XCTestCase {
         let transcriptSelection = makeFieldEditor(text: "Answer text")
         transcriptSelection.isEditable = false
         XCTAssertFalse(PanelController.dispatchInlineNewline(
-            keyCode: ComposerReturnKey.returnKeyCode,
+            keyCode: ComposerInput.returnKeyCode,
             modifierFlags: [.shift],
             editor: transcriptSelection
         ))
@@ -106,7 +106,7 @@ final class ComposerNewlineTests: XCTestCase {
         nonFieldEditor.isFieldEditor = false
         nonFieldEditor.string = "Other"
         XCTAssertFalse(PanelController.dispatchInlineNewline(
-            keyCode: ComposerReturnKey.returnKeyCode,
+            keyCode: ComposerInput.returnKeyCode,
             modifierFlags: [.shift],
             editor: nonFieldEditor
         ))

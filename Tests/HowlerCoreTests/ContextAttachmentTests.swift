@@ -65,6 +65,10 @@ final class ContextAttachmentTests: XCTestCase {
         let crlf = try XCTUnwrap(ContextAttachment(source: .pasted, text: "1\r\n2\r\n3\r\n4"))
         XCTAssertEqual(crlf.text, "1\n2\n3\n4")
         XCTAssertEqual(crlf.preview(maxLines: 2), "1\n2\n…")
+
+        let unicode = try XCTUnwrap(ContextAttachment(source: .pasted, text: "1\u{2028}2\u{2029}3\u{0085}4"))
+        XCTAssertEqual(unicode.text, "1\n2\n3\n4")
+        XCTAssertEqual(unicode.preview(maxLines: 2), "1\n2\n…")
     }
 
     func testMessageWireContentIncludesAttachment() throws {

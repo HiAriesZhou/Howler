@@ -1,7 +1,7 @@
 import Foundation
 
 /// Pure return-key and submission rules for the letter composer.
-public enum ComposerReturnKey {
+public enum ComposerInput {
     public struct Modifiers: OptionSet, Equatable, Sendable {
         public let rawValue: UInt8
 

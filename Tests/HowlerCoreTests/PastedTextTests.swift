@@ -27,6 +27,8 @@ final class PasteSealingTests: XCTestCase {
         XCTAssertTrue(PastedText.belongsInAttachment("\"Howler\" 常见意思有：\n1. **大声哭喊**\n2. **大错**"))
         XCTAssertTrue(PastedText.belongsInAttachment("line 1\r\nline 2\r\nline 3"))
         XCTAssertTrue(PastedText.belongsInAttachment("line 1\rline 2\rline 3"))
+        XCTAssertTrue(PastedText.belongsInAttachment("line 1\u{2028}line 2\u{2028}line 3"))
+        XCTAssertTrue(PastedText.belongsInAttachment("line 1\u{2029}line 2\u{0085}line 3"))
     }
 
     func testShortPastesStayInTheQuestion() {
