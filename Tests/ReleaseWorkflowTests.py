@@ -118,11 +118,6 @@ def mock_gh():
             releases.extend(state.get("extra_drafts", []))
             response([releases, state["others"]])
         raise SystemExit("unexpected API request")
-    if args[:2] == ["release", "view"]:
-        if state.get("lookup_error") or not state["release"]:
-            sys.exit(1)
-        print(json.dumps(state["release"]))
-        return
     if args[:2] in [["release", "create"], ["release", "upload"], ["release", "edit"]]:
         kind = args[1]
         if kind == "create":

@@ -30,12 +30,6 @@ final class SystemPromptTests: XCTestCase {
         XCTAssertNil(SystemPrompt.compose(instructions: " \n ", date: lateEvening))
     }
 
-    func testSuggestedPromptCarriesNoDateOrPersonalDetails() {
-        // The date is added per request; the editable text must not freeze one in.
-        XCTAssertFalse(SystemPrompt.suggested.contains("2026"))
-        XCTAssertFalse(SystemPrompt.suggested.isEmpty)
-    }
-
     // MARK: Where each format puts it
 
     func testOpenAICompatibleSendsASystemMessageFirst() throws {

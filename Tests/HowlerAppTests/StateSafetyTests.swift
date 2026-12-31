@@ -332,6 +332,7 @@ final class StateSafetyTests: XCTestCase {
         store.recordCheck(passed: true, message: nil, for: store.revision)
         settings.setReplyLanguage("zh-Hant")
         XCTAssertEqual(settings.resolvedReplyLanguage, "zh-Hant")
+        XCTAssertEqual(AppSettings(defaults: defaults, keys: keys.access).replyLanguage, "zh-Hant")
         XCTAssertNil(store.lastCheck)
         XCTAssertEqual(settings.connectionVersion, connection)
         settings.setInstructions("Different instructions")
