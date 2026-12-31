@@ -232,6 +232,8 @@ final class PanelController {
                 let consumed: Bool = MainActor.assumeIsolated {
                     switch event.keyCode {
                     case 53: return self?.handleEscape(event) ?? false // kVK_Escape
+                    case ComposerReturnKey.returnKeyCode, ComposerReturnKey.keypadEnterKeyCode:
+                        return self?.handleInlineNewline(event) ?? false
                     case 9: return self?.handlePasteImage(event) ?? false // kVK_ANSI_V
                     case 8: return self?.handleCopyAnswer(event) ?? false // kVK_ANSI_C
                     default: return false
@@ -240,6 +242,57 @@ final class PanelController {
                 return consumed ? nil : event
             }
         }
+    }
+
+    /// Shift+Return and Option+Return insert a newline in the composer without submitting.
+    private func handleInlineNewline(_ event: NSEvent) -> Bool {
+        guard event.window === panel else { return false }
+        let sharedMarked = (panel.fieldEditor(false, for: nil) as? NSTextView)?.hasMarkedText() ?? false
+        return Self.dispatchInlineNewline(
+            keyCode: event.keyCode,
+            modifierFlags: event.modifierFlags,
+            editor: activeComposerEditor(),
+            hasMarkedText: sharedMarked
+        )
+    }
+
+    private func activeComposerEditor() -> NSTextView? {
+        if let editor = panel.firstResponder as? NSTextView, editor.isEditable, editor.isFieldEditor {
+            return editor
+        }
+        if let field = panel.firstResponder as? NSTextField,
+           let editor = field.currentEditor() as? NSTextView,
+           editor.isEditable {
+            return editor
+        }
+        return nil
+    }
+
+    static func dispatchInlineNewline(
+        keyCode: UInt16,
+        modifierFlags: NSEvent.ModifierFlags,
+        editor: NSTextView?,
+        hasMarkedText: Bool = false
+    ) -> Bool {
+        guard let editor, editor.isEditable, editor.isFieldEditor else { return false }
+        let composing = hasMarkedText || editor.hasMarkedText()
+        guard ComposerReturnKey.insertsNewline(
+            keyCode: keyCode,
+            modifiers: composerModifiers(modifierFlags),
+            isComposing: composing
+        ) else { return false }
+        editor.insertNewlineIgnoringFieldEditor(nil)
+        return true
+    }
+
+    static func composerModifiers(_ flags: NSEvent.ModifierFlags) -> ComposerReturnKey.Modifiers {
+        let relevant = flags.intersection(.deviceIndependentFlagsMask)
+        var result: ComposerReturnKey.Modifiers = []
+        if relevant.contains(.shift) { result.insert(.shift) }
+        if relevant.contains(.option) { result.insert(.option) }
+        if relevant.contains(.control) { result.insert(.control) }
+        if relevant.contains(.command) { result.insert(.command) }
+        return result
     }
 
     /// The focused text view swallows `cancelOperation:`, so catch Esc before it does.

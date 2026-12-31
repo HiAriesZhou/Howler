@@ -9,8 +9,14 @@ public enum PastedText {
     /// the question even when short.
     public static let attachmentLines = 3
 
+    /// Converts CRLF and CR line endings to LF so line splitting sees every line break.
+    public static func normalizedLineEndings(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+    }
+
     public static func belongsInAttachment(_ pasted: String) -> Bool {
-        let trimmed = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = normalizedLineEndings(pasted).trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.count >= attachmentCharacters
             || trimmed.split(separator: "\n", omittingEmptySubsequences: false).count >= attachmentLines
     }

@@ -124,7 +124,7 @@ The model can't search the web: it answers from what it was trained on, and the 
 | **⌥H** | Show or focus the letter. Press again while focused to conceal it, keeping the conversation. Change or clear it in Settings › Shortcut. |
 | **⌥⇧H** | Capture a region, send it immediately and introduce it automatically. Change or clear this shortcut in Settings › Shortcut. |
 | **⌥,** | Open Settings from any app. Change or clear it in Settings › Shortcut |
-| **↩** / **⌥↩** | Send / new line |
+| **↩** / **⇧↩** (or **⌥↩**) | Send / new line |
 | **⌘C** | Copy the latest answer (or click ❧ Copy). With text selected, it copies the selection. |
 | **+ Attach** | Paste from the clipboard, or capture a screen region |
 | **⌘V** | Short text goes into the question. Text of 280+ characters or 3+ lines, or a picture, is sealed as an attachment, including an image copied in a browser or an image file copied in Finder. |

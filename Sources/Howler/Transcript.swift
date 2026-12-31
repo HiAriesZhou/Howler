@@ -167,6 +167,7 @@ private struct QuestionLine: View {
                 .font(Lettering.hand(18))
                 .foregroundStyle(parchment.ink.opacity(0.72))
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
         }
     }

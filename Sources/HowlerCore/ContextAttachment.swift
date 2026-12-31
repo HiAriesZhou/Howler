@@ -43,7 +43,7 @@ public struct ContextAttachment: Equatable, Sendable {
 
     /// Returns nil when there is nothing but whitespace to attach.
     public init?(source: Source, text: String, limit: Int = maxCharacters) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = PastedText.normalizedLineEndings(text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         self.source = source
         self.characterCount = trimmed.count

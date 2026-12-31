@@ -25,11 +25,14 @@ final class PasteSealingTests: XCTestCase {
         XCTAssertTrue(PastedText.belongsInAttachment(String(repeating: "a", count: 280)))
         // A copied answer: short, but several lines of Markdown.
         XCTAssertTrue(PastedText.belongsInAttachment("\"Howler\" 常见意思有：\n1. **大声哭喊**\n2. **大错**"))
+        XCTAssertTrue(PastedText.belongsInAttachment("line 1\r\nline 2\r\nline 3"))
+        XCTAssertTrue(PastedText.belongsInAttachment("line 1\rline 2\rline 3"))
     }
 
     func testShortPastesStayInTheQuestion() {
         XCTAssertFalse(PastedText.belongsInAttachment("what does howler mean"))
         XCTAssertFalse(PastedText.belongsInAttachment("first line\nsecond line"))
+        XCTAssertFalse(PastedText.belongsInAttachment("first line\r\nsecond line"))
         XCTAssertFalse(PastedText.belongsInAttachment("trailing newlines\n\n\n"))
     }
 }
