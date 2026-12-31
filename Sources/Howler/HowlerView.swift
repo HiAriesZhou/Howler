@@ -327,7 +327,7 @@ private struct EmptyPage: View {
                 .font(Lettering.script(23))
                 .foregroundStyle(parchment.fadedInk.opacity(0.8))
                 .contentTransition(.opacity)
-            Text("↩ send · ⌥↩ new line · Esc close")
+            Text("↩ send · ⇧↩ / ⌥↩ new line · Esc close")
                 .font(Lettering.marginalia(11.5))
                 .foregroundStyle(parchment.fadedInk.opacity(0.6))
             Spacer(minLength: 0)
