@@ -151,7 +151,7 @@ extension PanelController {
                 charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53
             ) else { return }
             NSApp.sendEvent(escape)
-            if reopens, !self.isVisible { self.show() }
+            if reopens, !self.panel.isVisible { self.show() }
         }
         scheduleLetterSnapshot()
     }

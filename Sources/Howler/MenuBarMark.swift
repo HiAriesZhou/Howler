@@ -1,13 +1,11 @@
 import AppKit
 
 /// The menu bar's mark: the quill that writes the answers, drawn as a template image so it
-/// takes the menu bar's own color in light, dark and tinted menu bars. Drawn on an 18-point
-/// grid; `side` is 18 for the status item and smaller beside menu item titles.
+/// takes the menu bar's own color in light, dark and tinted menu bars on an 18-point grid.
 enum MenuBarMark {
-    static func image(side: CGFloat = 18, updateAvailable: Bool = false) -> NSImage {
-        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
+    static func image(updateAvailable: Bool = false) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            context.scaleBy(x: side / 18, y: side / 18)
             context.setFillColor(NSColor.black.cgColor)
             context.setStrokeColor(NSColor.black.cgColor)
             context.setLineCap(.round)

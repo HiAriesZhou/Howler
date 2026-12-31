@@ -1,4 +1,4 @@
-.PHONY: build check check-plan test test-core test-app test-core-app test-tooling test-all test-ci app zip dmg icon run dev clean
+.PHONY: build check check-plan test test-core test-app test-core-app test-tooling test-all test-ci app dmg icon run dev clean
 TOOLING_TESTS = HowlerAppTests\.(HomebrewTests|ReleaseSigningTests|ReleaseNotesTests|CaptureLinkBundleTests)
 
 build:
@@ -32,7 +32,7 @@ check-plan:
 	node scripts/ci-scope.mjs --base $(or $(BASE),origin/main)
 
 # Assembles build/stage.noindex/<APP_NAME>.app and build/<APP_NAME>.zip (universal binary, ad-hoc signed).
-app zip:
+app:
 	./scripts/bundle.sh
 
 # Wraps the app into build/<APP_NAME>.dmg (with an Applications link).

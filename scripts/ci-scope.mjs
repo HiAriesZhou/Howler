@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 const flags = ['core', 'interaction', 'tooling', 'compile', 'bundle', 'dmg', 'ci'];
 const toolingTests = /^(?:Tests\/HowlerAppTests\/)(?:Homebrew|ReleaseSigning|ReleaseNotes|CaptureLinkBundle)Tests\.swift$/;
 
-export function fullScope(reason) {
+function fullScope(reason) {
   return { ...Object.fromEntries(flags.map(key => [key, true])), full: true, app: true, reason };
 }
 
@@ -40,8 +40,8 @@ function addPath(scope, path) {
   return false;
 }
 
-export function classifyPaths(paths, { force = false, incomplete = false } = {}) {
-  if (force || incomplete) return fullScope(force ? 'tag or explicit full check' : 'incomplete change list');
+export function classifyPaths(paths, { incomplete = false } = {}) {
+  if (incomplete) return fullScope('incomplete change list');
   const scope = { ...Object.fromEntries(flags.map(key => [key, false])), full: false };
   for (const path of paths) {
     if (!addPath(scope, path)) return fullScope(`unclassified path: ${path}`);

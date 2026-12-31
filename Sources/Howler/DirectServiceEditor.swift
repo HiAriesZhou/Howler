@@ -1,4 +1,5 @@
 import HowlerCore
+import Security
 import SwiftUI
 
 struct DirectServiceEditor: View {
@@ -141,12 +142,30 @@ struct DirectServiceEditor: View {
                     if checksBeforeSwitching, !(error is KeychainError), !(error is ConfigurationFailure) {
                         self.error = error.localizedDescription
                     } else {
-                        self.error = APIKeyEditor.saveErrorMessage(for: error)
+                        self.error = Self.saveErrorMessage(for: error)
                     }
                 }
             }
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    static func saveErrorMessage(for error: Error) -> String {
+        // The CLI retains the diagnostic status; the editor only needs the outcome.
+        if let error = error as? KeychainError {
+            switch error.status {
+            case errSecAuthFailed, errSecInteractionNotAllowed:
+                return "Keychain denied access. The key wasn’t saved."
+            case errSecUserCanceled:
+                return "Saving was cancelled."
+            default:
+                return "Couldn’t save the key to Keychain."
+            }
+        }
+        if let error = error as? ConfigurationFailure {
+            return error.localizedDescription
+        }
+        return "Couldn’t save the API key."
     }
 }

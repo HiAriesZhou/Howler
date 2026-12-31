@@ -39,7 +39,7 @@ final class CaptureSettingsTests: XCTestCase {
             return AsyncThrowingStream { $0.finish() }
         }
         defer { model.reset() }
-        settings.setScreenshotHotKey(nil)
+        settings.setShortcut(nil, for: .capture)
         model.captureScreen() // Attach is independent of its global shortcut.
         XCTAssertEqual(captures, 1)
         let picture = ImageData(data: Data([1, 2, 3]), mediaType: "image/png", width: 1, height: 1)
@@ -48,9 +48,9 @@ final class CaptureSettingsTests: XCTestCase {
         XCTAssertEqual(model.queue.tasks.count, 1)
         XCTAssertFalse(model.queue.isPaused)
 
-        settings.resetScreenshotHotKey()
+        settings.resetShortcut(for: .capture)
         model.captureScreen()
-        settings.setScreenshotHotKey(nil) // Changing a shortcut does not cancel a selected capture.
+        settings.setShortcut(nil, for: .capture) // Changing a shortcut does not cancel a selected capture.
         completion?(.success(picture))
         XCTAssertEqual(captures, 2)
         XCTAssertEqual(model.queue.tasks.count, 2)
@@ -60,7 +60,7 @@ final class CaptureSettingsTests: XCTestCase {
     func testBurnStillRejectsPendingManualCaptureWithAnEmptyShortcut() throws {
         let settings = AppSettings(defaults: DemoDefaults(suiteName: "HowlerTests.EmptyCaptureBurn")!,
                                    keys: MemoryKeys().access)
-        settings.setScreenshotHotKey(nil)
+        settings.setShortcut(nil, for: .capture)
         let model = ChatViewModel(settings: settings)
         var completion: ((Result<ImageData, Error>?) -> Void)?
         model.captureScreenRegion = { completion = $0 }

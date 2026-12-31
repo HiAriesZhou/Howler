@@ -45,18 +45,6 @@ public struct HotKeyCombo: Equatable, Codable, Sendable {
 
     public static let spaceKeyCode: UInt32 = 49
 
-    /// The shortcut to use for what settings hold: a missing or invalid combo means the default.
-    public static func effective(stored: HotKeyCombo?) -> HotKeyCombo {
-        guard let stored, stored.isValid else { return standard }
-        return stored
-    }
-
-    /// Applied once, on the first launch after the default moved off ⌥Space: a stored ⌥Space is
-    /// dropped so it follows the default. After that, ⌥Space recorded on purpose stays.
-    public static func storedAfterDefaultChange(_ stored: HotKeyCombo?) -> HotKeyCombo? {
-        stored == previousStandard ? nil : stored
-    }
-
     /// "⌃⌥⇧⌘K" — Apple's canonical modifier order.
     public var display: String {
         var result = ""
@@ -81,11 +69,6 @@ public struct HotKeyCombo: Equatable, Codable, Sendable {
 
     /// ⌘A ⌘C ⌘V ⌘X ⌘Z ⌘Q ⌘W ⌘H ⌘M, ⌘Space (Spotlight) and ⌘Tab (app switcher).
     private static let reservedWithCommand: Set<UInt32> = [0, 8, 9, 7, 6, 12, 13, 4, 46, 49, 48]
-
-    /// Matches the historical Settings default, independent of the recorded keyboard label.
-    public var isSettings: Bool {
-        keyCode == Self.settings.keyCode && modifiers == Self.settings.modifiers
-    }
 
     private var isReserved: Bool {
         modifiers == .command && Self.reservedWithCommand.contains(keyCode)

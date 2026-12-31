@@ -12,6 +12,12 @@ final class MemoryKeys {
     }
 }
 
+extension ServiceStore {
+    func apiKey(for expected: ModelService? = nil) -> String? {
+        try? readAPIKey(for: expected)
+    }
+}
+
 final class ObservedDefaults: UserDefaults {
     var beforeWrite: ((String) -> Void)?
     override func set(_ value: Any?, forKey defaultName: String) {

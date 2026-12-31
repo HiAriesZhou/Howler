@@ -61,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if demo == "settings" {
                 settings.useDemoService(.anthropic)
                 if ProcessInfo.processInfo.environment["HOWLER_DEMO_CAPTURE"] == "off" {
-                    settings.setScreenshotHotKey(nil)
+                    settings.setShortcut(nil, for: .capture)
                 }
                 if let raw = ProcessInfo.processInfo.environment["HOWLER_DEMO_PROVIDER"], let provider = Provider(rawValue: raw) {
                     settings.useDemoService(provider)

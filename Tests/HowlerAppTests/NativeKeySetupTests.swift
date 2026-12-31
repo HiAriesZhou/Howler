@@ -26,19 +26,19 @@ final class NativeKeySetupTests: XCTestCase {
 
     func testSaveErrorsStayBriefWithoutLosingDiagnosticDetails() {
         let denied = KeychainError(status: errSecAuthFailed, operation: "save")
-        XCTAssertEqual(APIKeyEditor.saveErrorMessage(for: denied),
+        XCTAssertEqual(DirectServiceEditor.saveErrorMessage(for: denied),
                        "Keychain denied access. The key wasn’t saved.")
         XCTAssertTrue(denied.localizedDescription.contains("OSStatus -25293"))
-        XCTAssertFalse(APIKeyEditor.saveErrorMessage(for: denied).contains("OSStatus"))
-        XCTAssertFalse(APIKeyEditor.saveErrorMessage(for: denied).contains("Settings"))
-        XCTAssertEqual(APIKeyEditor.saveErrorMessage(for:
+        XCTAssertFalse(DirectServiceEditor.saveErrorMessage(for: denied).contains("OSStatus"))
+        XCTAssertFalse(DirectServiceEditor.saveErrorMessage(for: denied).contains("Settings"))
+        XCTAssertEqual(DirectServiceEditor.saveErrorMessage(for:
             KeychainError(status: errSecUserCanceled, operation: "save")), "Saving was cancelled.")
-        XCTAssertEqual(APIKeyEditor.saveErrorMessage(for: ConfigurationFailure.emptyKey),
+        XCTAssertEqual(DirectServiceEditor.saveErrorMessage(for: ConfigurationFailure.emptyKey),
                        "Paste an API key before saving.")
         let unexpected = NSError(domain: "Fixture", code: 1, userInfo: [
             NSLocalizedDescriptionKey: "Internal diagnostic details"
         ])
-        XCTAssertEqual(APIKeyEditor.saveErrorMessage(for: unexpected), "Couldn’t save the API key.")
+        XCTAssertEqual(DirectServiceEditor.saveErrorMessage(for: unexpected), "Couldn’t save the API key.")
     }
 
     func testNativeSaveValidatesAndRejectsChangedDestination() async throws {
@@ -52,19 +52,21 @@ final class NativeKeySetupTests: XCTestCase {
         let before = settings.connectionVersion
         for invalid in [" \n ", "two keys"] {
             do {
-                try await settings.saveAPIKey(invalid, for: original)
+                try await settings.saveDirectService(original, key: invalid, for: settings.serviceRevision)
                 XCTFail("Invalid key should fail")
             } catch {}
             XCTAssertEqual(store.apiKey(), "old-synthetic")
         }
-        try await settings.saveAPIKey("  new-synthetic\n", for: original)
+        let revision = settings.serviceRevision
+        try await settings.saveDirectService(original, key: "  new-synthetic\n", for: revision)
         XCTAssertEqual(store.apiKey(), "new-synthetic")
         XCTAssertNotEqual(settings.connectionVersion, before)
         XCTAssertFalse(settings.isSavingAPIKey)
 
+        let staleRevision = settings.serviceRevision
         try store.save(service("other.example"))
         do {
-            try await settings.saveAPIKey("wrong-destination", for: original)
+            try await settings.saveDirectService(original, key: "wrong-destination", for: staleRevision)
             XCTFail("A stale editor must not save for another service")
         } catch {}
         XCTAssertFalse(keys.values.values.contains("wrong-destination"))
@@ -115,7 +117,7 @@ final class NativeKeySetupTests: XCTestCase {
         XCTAssertEqual(settings.apiKey(), "old-synthetic")
         let before = settings.connectionVersion
         do {
-            try await settings.saveAPIKey("new-synthetic", for: original)
+            try await settings.saveDirectService(original, key: "new-synthetic", for: settings.serviceRevision)
             XCTFail("The concurrent configuration write must reject the binding")
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("setup changed"))
@@ -136,7 +138,7 @@ final class NativeKeySetupTests: XCTestCase {
         access.set = { _, _ in throw KeychainError(status: errSecUserCanceled, operation: "save") }
         let settings = AppSettings(defaults: defaults, keys: access)
         do {
-            try await settings.saveAPIKey("new-synthetic", for: service())
+            try await settings.saveDirectService(service(), key: "new-synthetic", for: settings.serviceRevision)
             XCTFail("Expected cancelled save")
         } catch {
             XCTAssertEqual((error as? KeychainError)?.status, errSecUserCanceled)

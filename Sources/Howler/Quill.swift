@@ -221,14 +221,13 @@ struct QuillView: View {
     let motion: QuillArt.Motion
     let time: Double
     var height: CGFloat = 34
-    var reduceMotion: Bool?
 
     @Environment(\.parchment) private var parchment
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     var body: some View {
         Canvas { context, size in
-            let clock = (reduceMotion ?? systemReduceMotion) ? 0 : time
+            let clock = systemReduceMotion ? 0 : time
             let pose = QuillArt.pose(motion, time: clock)
             QuillArt.draw(
                 in: &context,
