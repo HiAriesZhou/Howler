@@ -1,3 +1,4 @@
+#if DEBUG
 import CoreGraphics
 import SwiftUI
 
@@ -169,3 +170,4 @@ private struct ValueNoise {
         Float((SeededRandom.jitter(x &* 7919 &+ y &* 104_729, seed: seed) + 1) / 2)
     }
 }
+#endif

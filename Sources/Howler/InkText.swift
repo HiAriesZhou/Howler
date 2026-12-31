@@ -15,8 +15,6 @@ struct WritingState: Equatable {
 struct InkMarkdown: View {
     let markdown: String
     var writing: WritingState?
-    /// Explicit for offscreen rendering; ordinary app views follow the system preference.
-    var reduceMotion: Bool?
 
     @Environment(\.parchment) private var parchment
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -30,7 +28,7 @@ struct InkMarkdown: View {
         VStack(alignment: .leading, spacing: Self.blockSpacing) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                 let isLiveBlock = writing != nil && index == blocks.count - 1
-                let isWritingBlock = !(reduceMotion ?? systemReduceMotion) && isLiveBlock
+                let isWritingBlock = !systemReduceMotion && isLiveBlock
                 switch block {
                 case .prose(let text):
                     prose(text, isLive: isLiveBlock, showsQuill: isWritingBlock)

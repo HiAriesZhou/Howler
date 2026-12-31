@@ -240,8 +240,7 @@ struct ModelSettings: View {
         let executable = Bundle.main.executablePath ?? "/Applications/\(AppInfo.name).app/Contents/MacOS/\(AppInfo.name)"
         let current = settings.pendingDirectService ?? settings.savedDirectService
         let prompt = SetupGuide.prompt(appName: AppInfo.name, executable: executable, current: current)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(prompt, forType: .string)
+        Clipboard.copy(prompt)
         copied = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { copied = false }
     }

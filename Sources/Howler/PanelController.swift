@@ -62,8 +62,6 @@ final class PanelController {
             .store(in: &cancellables)
     }
 
-    var isVisible: Bool { panel.isVisible }
-
     func toggle() {
         if panel.isVisible && panel.isKeyWindow { conceal() } else { show() }
     }

@@ -228,10 +228,6 @@ struct ServiceStore {
         return key
     }
 
-    func apiKey(for expected: ModelService? = nil) -> String? {
-        try? readAPIKey(for: expected)
-    }
-
     /// A missing record is nil; an unreadable record retains its Keychain error.
     func readAPIKey(for expected: ModelService? = nil) throws -> String? {
         let revision = self.revision
@@ -242,10 +238,9 @@ struct ServiceStore {
         return key
     }
 
-    func setAPIKey(_ raw: String, for expected: ModelService? = nil) throws {
+    func setAPIKey(_ raw: String) throws {
         guard let service else { throw ServiceConfigError.missing(["format", "base-url", "model"]) }
         guard !service.usesMagpie else { throw ConfigurationFailure.magpieKey }
-        guard expected == nil || expected == service else { throw ConfigurationFailure.changed }
         let key = try Self.validatedAPIKey(raw)
         migrateLegacyKeyScope()
         invalidateCheck()

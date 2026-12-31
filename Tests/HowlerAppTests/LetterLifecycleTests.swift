@@ -12,16 +12,16 @@ final class LetterLifecycleTests: XCTestCase {
         let settings = AppSettings(defaults: defaults, keys: MemoryKeys().access)
         XCTAssertEqual(settings.screenshotHotKey, .screenshot)
         let normal = settings.hotKey
-        settings.setScreenshotHotKey(normal)
+        settings.setShortcut(normal, for: .capture)
         XCTAssertEqual(settings.screenshotHotKey, .screenshot)
         let capture = HotKeyCombo(keyCode: 40, modifiers: [.control, .option], keyLabel: "K")
-        settings.setScreenshotHotKey(capture)
+        settings.setShortcut(capture, for: .capture)
         settings.setReplyLanguage("ja")
         let reopened = AppSettings(defaults: defaults, keys: MemoryKeys().access)
         XCTAssertEqual(reopened.hotKey, normal)
         XCTAssertEqual(reopened.screenshotHotKey, capture)
         XCTAssertEqual(reopened.replyLanguage, "ja")
-        settings.resetScreenshotHotKey()
+        settings.resetShortcut(for: .capture)
         XCTAssertEqual(settings.screenshotHotKey, .screenshot)
     }
 }

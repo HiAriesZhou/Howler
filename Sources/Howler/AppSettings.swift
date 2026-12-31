@@ -40,7 +40,7 @@ final class AppSettings: ObservableObject {
     enum CheckState: Equatable {
         case unchecked
         case checking
-        case passed(Date)
+        case passed
         case failed(String)
     }
 
@@ -77,7 +77,6 @@ final class AppSettings: ObservableObject {
     private var observer: NSObjectProtocol?
 
     private enum DefaultsKey {
-        static let hotKey = "hotKey"
         /// Set once the move of the default off ⌥Space has been applied to stored settings.
         static let hotKeyDefaultChecked = "hotKeyDefaultChecked"
         static let configurableSettingsShortcutChecked = "configurableSettingsShortcutChecked"
@@ -95,17 +94,18 @@ final class AppSettings: ObservableObject {
         self.client = client
         self.defaults = defaults
         store = ServiceStore(defaults: defaults, keys: keys)
-        let stored = defaults.data(forKey: DefaultsKey.hotKey)
+        let letterKey = ShortcutAction.letter.defaultsKey
+        let stored = defaults.data(forKey: letterKey)
             .flatMap { try? JSONDecoder().decode(HotKeyCombo.self, from: $0) }
         if !defaults.bool(forKey: DefaultsKey.hotKeyDefaultChecked) {
-            if stored == .previousStandard { defaults.removeObject(forKey: DefaultsKey.hotKey) }
+            if stored == .previousStandard { defaults.removeObject(forKey: letterKey) }
             defaults.set(true, forKey: DefaultsKey.hotKeyDefaultChecked)
         }
         // Before Settings was configurable, stored ⌥, was a mistaken letter default
         // from 0.1.8/0.1.9. Migrate it once; later deliberate assignments must survive.
         if !defaults.bool(forKey: DefaultsKey.configurableSettingsShortcutChecked) {
-            if stored?.isSettings == true {
-                defaults.removeObject(forKey: DefaultsKey.hotKey)
+            if stored?.matches(.settings) == true {
+                defaults.removeObject(forKey: letterKey)
             }
             defaults.set(true, forKey: DefaultsKey.configurableSettingsShortcutChecked)
         }
@@ -163,7 +163,7 @@ final class AppSettings: ObservableObject {
         if checkState == .checking, checkingRevision == store.revision { return }
         checkingRevision = nil
         let state: CheckState = switch store.lastCheck {
-        case .some(let record) where record.passed: .passed(record.date)
+        case .some(let record) where record.passed: .passed
         case .some(let record): .failed(record.message ?? "The last check failed.")
         case nil: .unchecked
         }
@@ -238,7 +238,7 @@ final class AppSettings: ObservableObject {
         demoMode = true
         service = provider.service()
         hasKey = true
-        checkState = .passed(Date())
+        checkState = .passed
     }
     #endif
 
@@ -259,19 +259,6 @@ final class AppSettings: ObservableObject {
             keyCache = nil
             return nil
         }
-    }
-
-    func saveAPIKey(_ raw: String, for expected: ModelService) async throws {
-        guard !isSavingAPIKey, checkState != .checking else { throw ConfigurationFailure.busy }
-        guard service == expected else { throw ConfigurationFailure.changed }
-        let key = try ServiceStore.validatedAPIKey(raw)
-        let store = self.store
-        isSavingAPIKey = true
-        defer { isSavingAPIKey = false; reload() }
-        try await Task.detached { try store.setAPIKey(key, for: expected) }.value
-        keyCache = nil
-        keyAccessError = nil
-        connectionVersion = UUID()
     }
 
     /// Sends a tiny real request with the current setup and records the outcome, which the
@@ -387,11 +374,6 @@ final class AppSettings: ObservableObject {
         defaults.removeObject(forKey: action.defaultsKey)
         return true
     }
-
-    func setHotKey(_ combo: HotKeyCombo?) { setShortcut(combo, for: .letter) }
-    func resetHotKey() { resetShortcut(for: .letter) }
-    func setScreenshotHotKey(_ combo: HotKeyCombo?) { setShortcut(combo, for: .capture) }
-    func resetScreenshotHotKey() { resetShortcut(for: .capture) }
 
     // MARK: Launch at login
 
