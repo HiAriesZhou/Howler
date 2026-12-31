@@ -39,7 +39,7 @@ app:
 dmg: app
 	./scripts/dmg.sh
 
-# Re-renders Resources/AppIcon.icns and docs/images/icon.png from Sources/Howler/AppIconArt.swift.
+# Re-renders Resources/AppIcon.icns from Sources/Howler/AppIconArt.swift.
 icon:
 	./scripts/icon.sh
 

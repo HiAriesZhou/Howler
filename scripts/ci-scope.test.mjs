@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { classifyPaths, commandsFor, githubScope, parseDiff } from './ci-scope.mjs';
 
 test('content and OG-only changes never run native tests, builds or packaging', () => {
-  const scope = classifyPaths(['README.md', 'docs/releases/0.1.99.md', 'site/index.html', 'site/assets/og.png', '.github/ISSUE_TEMPLATE/feedback.yml']);
+  const scope = classifyPaths(['README.md', 'docs/releases/0.1.99.md', 'site/index.html', 'site/assets/og-letter-spirit.png', '.github/ISSUE_TEMPLATE/feedback.yml']);
   assert.equal(scope.app, false);
   assert.deepEqual(commandsFor(scope), []);
 });
