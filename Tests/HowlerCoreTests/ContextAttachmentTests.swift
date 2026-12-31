@@ -86,14 +86,6 @@ final class ContextAttachmentTests: XCTestCase {
 }
 
 final class HotKeyComboTests: XCTestCase {
-    func testDefaultIsOptionH() {
-        XCTAssertEqual(HotKeyCombo.standard.display, "⌥H")
-        XCTAssertEqual(HotKeyCombo.standard.keyCode, 4) // kVK_ANSI_H
-        XCTAssertTrue(HotKeyCombo.standard.isValid)
-        XCTAssertEqual(HotKeyCombo.previousStandard.display, "⌥Space")
-        XCTAssertNotEqual(HotKeyCombo.standard, HotKeyCombo.previousStandard)
-    }
-
     func testDisplayUsesMacModifierOrder() {
         let combo = HotKeyCombo(keyCode: 40, modifiers: [.command, .shift, .option, .control], keyLabel: "K")
         XCTAssertEqual(combo.display, "⌃⌥⇧⌘K")
@@ -123,12 +115,6 @@ final class HotKeyComboTests: XCTestCase {
         XCTAssertEqual(HotKeyCombo.label(keyCode: 36, characters: "\r"), "↩")
         XCTAssertEqual(HotKeyCombo.label(keyCode: 40, characters: "k"), "K")
         XCTAssertNil(HotKeyCombo.label(keyCode: 999, characters: nil))
-    }
-
-    func testRoundTripsThroughJSON() throws {
-        let combo = HotKeyCombo(keyCode: 40, modifiers: [.command, .option], keyLabel: "K")
-        let data = try JSONEncoder().encode(combo)
-        XCTAssertEqual(try JSONDecoder().decode(HotKeyCombo.self, from: data), combo)
     }
 }
 

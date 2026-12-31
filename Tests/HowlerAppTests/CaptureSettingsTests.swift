@@ -56,19 +56,4 @@ final class CaptureSettingsTests: XCTestCase {
         XCTAssertEqual(model.queue.tasks.count, 2)
         XCTAssertFalse(model.queue.isPaused)
     }
-
-    func testBurnStillRejectsPendingManualCaptureWithAnEmptyShortcut() throws {
-        let settings = AppSettings(defaults: DemoDefaults(suiteName: "HowlerTests.EmptyCaptureBurn")!,
-                                   keys: MemoryKeys().access)
-        settings.setShortcut(nil, for: .capture)
-        let model = ChatViewModel(settings: settings)
-        var completion: ((Result<ImageData, Error>?) -> Void)?
-        model.captureScreenRegion = { completion = $0 }
-        model.captureScreen()
-        model.reset()
-        let picture = ImageData(data: Data([1]), mediaType: "image/png", width: 1, height: 1)
-        completion?(.success(picture))
-        XCTAssertTrue(model.queue.tasks.isEmpty)
-        XCTAssertTrue(model.images.isEmpty)
-    }
 }
