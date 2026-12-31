@@ -30,9 +30,9 @@ These steps need the Apple Developer Program **Account Holder** role. Only the A
 
 Routine PRs and `main` pushes are verified locally with `make check` (see [the agent guide](agent-guide.md#local-verification-and-release-ci)). GitHub Actions runs a single workflow, `.github/workflows/release.yml`, triggered only by `v*` tag pushes and manual `workflow_dispatch`.
 
-- A manual `workflow_dispatch` with `homebrew_tag` left blank runs `make check` and packages the app and DMG (signing with Developer ID when configured, or ad-hoc otherwise), without notarizing, publishing a GitHub Release, or updating Homebrew.
-- A manual `workflow_dispatch` with `homebrew_tag` set to a published stable tag (such as `v1.0`) skips tests, packaging and release publication, and runs only Homebrew DMG verification and tap PR delivery.
-- A `v*` tag push runs the complete release sequence inside one `macos-latest` job:
+- A manual `workflow_dispatch` with `homebrew_tag` left blank runs the read-only `verify` job (`permissions: contents: read`, no release or signing secrets): it executes `make check` and packages an ad-hoc universal app and DMG, without notarizing, publishing a GitHub Release, or updating Homebrew, and without blocking the `howler-release` queue.
+- A manual `workflow_dispatch` with `homebrew_tag` set to a published stable tag (such as `v1.0`) runs the read-only `homebrew-retry` job (`permissions: contents: read`, serialized on `howler-release`): it skips tests, packaging and release publication, running only Homebrew DMG verification and tap PR delivery (and is skipped on fork repositories).
+- A `v*` tag push runs the complete release sequence inside one `macos-latest` `release` job (`permissions: contents: write`, serialized on `howler-release`):
 
 1. `make check` runs all Swift suites, release-workflow fixtures and shell syntax checks.
 2. When `MACOS_CERT_P12_BASE64` is set, the workflow imports the certificate into a throwaway keychain and exports its identity as `SIGN_IDENTITY`. Missing credentials fail `v*` tag runs.

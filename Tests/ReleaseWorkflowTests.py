@@ -481,6 +481,21 @@ SPARKLE_FEED_URL="https://example.invalid/releases/latest/download/appcast.xml"
         self.assertEqual(self.records("mutations"), [])
         self.assertIn("hdiutil detach", (self.root / "tools").read_text())
 
+    def parse_yaml(self, path):
+        ruby = shutil.which("ruby")
+        if ruby:
+            parsed = subprocess.run(
+                [ruby, "-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.load_file(ARGV[0]))",
+                 str(path)],
+                capture_output=True, text=True, check=True,
+            )
+            return json.loads(parsed.stdout)
+        try:
+            import yaml  # type: ignore[import-not-found]
+        except ImportError:
+            self.fail("A YAML parser (ruby or PyYAML) is required to validate release.yml")
+        return yaml.safe_load(path.read_text())
+
     def test_single_release_workflow_preserves_triggers_locks_and_secret_boundaries(self):
         workflows = self.source / ".github/workflows"
         self.assertFalse((workflows / "build.yml").exists())
@@ -488,71 +503,98 @@ SPARKLE_FEED_URL="https://example.invalid/releases/latest/download/appcast.xml"
         self.assertFalse((self.source / "scripts/ci-scope.mjs").exists())
         self.assertFalse((self.source / "scripts/ci-scope.test.mjs").exists())
 
-        workflow = (workflows / "release.yml").read_text()
-        self.assertIn('tags: ["v*"]', workflow)
-        self.assertIn("workflow_dispatch:", workflow)
-        self.assertIn("homebrew_tag:", workflow)
-        self.assertNotIn("pull_request:", workflow)
-        self.assertNotIn("branches:", workflow)
+        doc = self.parse_yaml(workflows / "release.yml")
+        self.assertNotIn("env", doc)
+        self.assertEqual(doc["permissions"], {"contents": "read"})
 
-        # Parse YAML syntax via macOS Ruby stdlib when available.
-        ruby = shutil.which("ruby")
-        if ruby:
-            parsed = subprocess.run(
-                [ruby, "-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.load_file(ARGV[0]))",
-                 str(workflows / "release.yml")],
-                capture_output=True, text=True, check=True,
-            )
-            doc = json.loads(parsed.stdout)
-            self.assertEqual(list(doc["jobs"].keys()), ["release"])
-            self.assertEqual(doc["permissions"], {"contents": "read"})
-            job = doc["jobs"]["release"]
-            self.assertEqual(job["runs-on"], "macos-latest")
-            self.assertEqual(job["permissions"], {"contents": "write"})
-            self.assertEqual(job["concurrency"], {
-                "group": "howler-release",
-                "cancel-in-progress": False,
-                "queue": "max",
-            })
-            steps = job["steps"]
-            self.assertEqual(steps[0].get("with", {}).get("persist-credentials"), False)
+        # Ruby Psych / PyYAML 1.1 parse unquoted `on` as boolean True ("true" in JSON).
+        triggers = doc.get("on") if "on" in doc else doc.get("true", doc.get(True))
+        self.assertIsInstance(triggers, dict)
+        self.assertEqual(set(triggers.keys()), {"push", "workflow_dispatch"})
+        self.assertEqual(triggers["push"], {"tags": ["v*"]})
+        self.assertIn("homebrew_tag", triggers["workflow_dispatch"]["inputs"])
 
-            by_name = {step["name"]: step for step in steps if "name" in step}
-            publish_guard = "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
-            self.assertEqual(by_name["Fetch Sparkle tools"]["if"], publish_guard)
-            self.assertEqual(by_name["Publish release"]["if"], publish_guard)
-            self.assertIn("shasum -a 256 -c -", by_name["Fetch Sparkle tools"]["run"])
+        jobs = doc["jobs"]
+        self.assertEqual(list(jobs.keys()), ["release", "verify", "homebrew-retry"])
+        for name, job in jobs.items():
+            self.assertNotIn("env", job, name)
+            self.assertEqual(job["runs-on"], "macos-latest", name)
+            self.assertEqual(job["steps"][0].get("with", {}).get("persist-credentials"), False, name)
 
-            # Each secret is injected only into its owning step(s), never at job level.
-            self.assertNotIn("env", job)
-            secret_owners = {
-                "MACOS_CERT_P12_BASE64": {"Import signing certificate"},
-                "MACOS_CERT_PASSWORD": {"Import signing certificate"},
-                "NOTARY_KEY_P8_BASE64": {"Notarize app", "Notarize disk image"},
-                "NOTARY_KEY_ID": {"Notarize app", "Notarize disk image"},
-                "NOTARY_ISSUER_ID": {"Notarize app", "Notarize disk image"},
-                "SPARKLE_ED_PRIVATE_KEY": {"Publish release"},
-                "HOMEBREW_TAP_TOKEN": {"Create or reuse tap upgrade PR"},
+        # Mutually exclusive job guards and least-privilege permissions.
+        release = jobs["release"]
+        verify = jobs["verify"]
+        homebrew_retry = jobs["homebrew-retry"]
+
+        self.assertEqual(release["if"], "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')")
+        self.assertEqual(release["permissions"], {"contents": "write"})
+        self.assertEqual(release["concurrency"], {
+            "group": "howler-release",
+            "cancel-in-progress": False,
+            "queue": "max",
+        })
+        self.assertGreaterEqual(release["timeout-minutes"], 60)
+
+        self.assertEqual(verify["if"], "github.event_name == 'workflow_dispatch' && inputs.homebrew_tag == ''")
+        self.assertEqual(verify["permissions"], {"contents": "read"})
+        self.assertNotIn("concurrency", verify)
+        self.assertNotIn("secrets.", json.dumps(verify))
+
+        self.assertEqual(
+            homebrew_retry["if"],
+            "github.event_name == 'workflow_dispatch' && inputs.homebrew_tag != '' && github.repository == 'HiAriesZhou/Howler'",
+        )
+        self.assertEqual(homebrew_retry["permissions"], {"contents": "read"})
+        self.assertEqual(homebrew_retry["concurrency"], {
+            "group": "howler-release",
+            "cancel-in-progress": False,
+            "queue": "max",
+        })
+
+        # Release job step invariants.
+        release_steps = release["steps"]
+        by_name = {step["name"]: step for step in release_steps if "name" in step}
+        self.assertIn("shasum -a 256 -c -", by_name["Fetch Sparkle tools"]["run"])
+        self.assertEqual(by_name["Notarize app"]["if"], "env.SIGN_IDENTITY != ''")
+        self.assertEqual(by_name["Notarize disk image"]["if"], "env.SIGN_IDENTITY != ''")
+        self.assertEqual(by_name["Remove temporary signing keychain"]["if"], "always() && env.SIGN_KEYCHAIN != ''")
+        # SIGN_KEYCHAIN must be exported right after create-keychain so mid-step failures still clean up.
+        import_run = by_name["Import signing certificate"]["run"]
+        self.assertLess(import_run.index("security create-keychain"), import_run.index("SIGN_KEYCHAIN="))
+        self.assertLess(import_run.index("SIGN_KEYCHAIN="), import_run.index("security import"))
+
+        # Each secret is injected only into its owning step(s), never at workflow or job level.
+        secret_owners = {
+            "MACOS_CERT_P12_BASE64": {("release", "Import signing certificate")},
+            "MACOS_CERT_PASSWORD": {("release", "Import signing certificate")},
+            "NOTARY_KEY_P8_BASE64": {("release", "Notarize app"), ("release", "Notarize disk image")},
+            "NOTARY_KEY_ID": {("release", "Notarize app"), ("release", "Notarize disk image")},
+            "NOTARY_ISSUER_ID": {("release", "Notarize app"), ("release", "Notarize disk image")},
+            "SPARKLE_ED_PRIVATE_KEY": {("release", "Publish release")},
+            "HOMEBREW_TAP_TOKEN": {
+                ("release", "Create or reuse tap upgrade PR"),
+                ("homebrew-retry", "Create or reuse tap upgrade PR"),
+            },
+        }
+        for secret, allowed in secret_owners.items():
+            actual = {
+                (job_name, step.get("name"))
+                for job_name, job in jobs.items()
+                for step in job["steps"]
+                if secret in json.dumps(step)
             }
-            for secret, allowed_steps in secret_owners.items():
-                actual_steps = {
-                    step.get("name") for step in steps
-                    if secret in json.dumps(step)
-                }
-                self.assertEqual(actual_steps, allowed_steps, secret)
+            self.assertEqual(actual, allowed, secret)
 
-            # Build/test steps skip when retrying Homebrew only.
-            for name in ["Toolchain", "Test full suite", "Import signing certificate",
-                         "Build app bundle", "Build disk image", "Inspect bundle"]:
-                self.assertIn("inputs.homebrew_tag == ''", by_name[name]["if"], name)
-
-            # Homebrew steps run only in the canonical repo, verify before PR, and pass tag via env.
-            verify_step = by_name["Verify published release"]
-            pr_step = by_name["Create or reuse tap upgrade PR"]
-            for step in (verify_step, pr_step):
-                self.assertIn("github.repository == 'HiAriesZhou/Howler'", step["if"])
-                self.assertIn("inputs.homebrew_tag != ''", step["if"])
-            self.assertLess(steps.index(by_name["Publish release"]), steps.index(verify_step))
+        # Homebrew steps run only in the canonical repo, verify before PR, and pass tag via env.
+        for job_name, job in [("release", release), ("homebrew-retry", homebrew_retry)]:
+            steps = job["steps"]
+            step_map = {step["name"]: step for step in steps if "name" in step}
+            verify_step = step_map["Verify published release"]
+            pr_step = step_map["Create or reuse tap upgrade PR"]
+            if job_name == "release":
+                self.assertEqual(verify_step["if"], "github.repository == 'HiAriesZhou/Howler'")
+                self.assertEqual(pr_step["if"], "github.repository == 'HiAriesZhou/Howler'")
+                self.assertLess(steps.index(step_map["Publish release"]), steps.index(verify_step))
             self.assertLess(steps.index(verify_step), steps.index(pr_step))
             self.assertIn("RELEASE_TAG", verify_step["env"])
             self.assertNotIn("inputs.homebrew_tag", verify_step["run"])

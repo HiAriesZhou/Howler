@@ -21,9 +21,9 @@ test-tooling:
 test-all:
 	swift test
 
-# Unified local verification entry: runs all Swift suites (including release workflow fixtures) and checks shell scripts.
+# Unified local verification entry: runs all Swift suites (including release workflow fixtures) and checks every shell script.
 check: test-all
-	bash -n scripts/*.sh
+	for script in scripts/*.sh; do bash -n "$$script" || exit 1; done
 
 # Assembles build/stage.noindex/<APP_NAME>.app and build/<APP_NAME>.zip (universal binary, ad-hoc signed).
 app:
