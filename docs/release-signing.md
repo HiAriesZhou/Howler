@@ -1,6 +1,6 @@
 # Release signing and notarization
 
-Tagged releases require a **Developer ID Application** certificate and Apple notarization; missing signing credentials fail the release. Local builds and manual branch verification builds can fall back to an ad-hoc signature, as Howler shipped with up to v0.1.3.
+Tagged releases require a **Developer ID Application** certificate and Apple notarization; missing signing credentials fail the release. Local builds can fall back to an ad-hoc signature, and manual branch verification builds always sign ad-hoc without signing secrets, as Howler shipped with up to v0.1.3.
 
 A stable signature matters beyond Gatekeeper. macOS ties Keychain access and privacy grants (screen recording) to the app's signing identity. An ad-hoc signature changes with every build, so each update asks for Keychain access again. A Developer ID signature stays the same across builds.
 
@@ -156,7 +156,8 @@ Local fixture checks run with `swift test --filter HomebrewTests` (included in
 `make test-tooling`, `make test-all` and `make check`). They exercise the actual shell script with local API and macOS tool
 substitutes, including validation failures and interrupted retries; they do not
 prove real signing, GitHub permissions or remote CI. To disable delivery, remove
-the Homebrew steps from `.github/workflows/release.yml` through a PR and revoke the dedicated token.
+the Homebrew steps in `release`, the `homebrew-retry` job, and the `homebrew_tag`
+input from `.github/workflows/release.yml` through a PR and revoke the dedicated token.
 
 ## Local builds
 
