@@ -4,7 +4,7 @@ Read this guide when building, testing, running a demo, or preparing a pull requ
 
 ## Commands
 
-- `make check`: unified local verification entry; runs `make test-all` (all Swift core, app and release-tooling suites, including `Tests/ReleaseWorkflowTests.py`) and checks shell scripts (`bash -n scripts/*.sh`).
+- `make check`: unified local verification entry; runs `make test-all` (all Swift core, app and release-tooling suites, including `Tests/ReleaseWorkflowTests.py`) and syntax-checks every script in `scripts/*.sh` with `bash -n`.
 - While developing, run a focused test class with `swift test --filter ClassName`, or `./scripts/test-core.sh --filter ClassName` for core-only tests.
 - `make test` / `make test-core`: fast core tests; excludes the app, AppKit and Sparkle, using `.build/core-tests`.
 - `make test-app`: app logic and state tests on macOS, excluding release-tool fixtures. Automated tests must not launch or activate the app, create desktop windows, or use real provider accounts.
